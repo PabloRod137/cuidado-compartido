@@ -116,7 +116,9 @@ Reglas transversales:
 | CRUD medicación/horarios | Sí | No | No | No |
 | Registrar toma | Sí | Sí | Sí (la suya) | No |
 | Añadir nota | Sí | Sí | Sí | No |
-| Ver panel/historial | Sí | Sí | Sí (lo suyo) | Sí (lo suyo) |
+| CRUD citas médicas | Sí | Sí | No | No |
+| Ver panel/datos del paciente | Sí | Sí | Sí (lo suyo) | Sí (lo suyo) |
+| Ver historial de auditoría | Sí | No | No | No |
 
 Aplicado siempre a nivel de API (permission classes de DRF comprobando
 `RelacionCuidado` real), no solo ocultando botones en la interfaz.
