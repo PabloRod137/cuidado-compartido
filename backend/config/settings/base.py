@@ -117,7 +117,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "es"
 
-TIME_ZONE = "UTC"
+TIME_ZONE = "Europe/Madrid"
 
 USE_I18N = True
 
@@ -170,4 +170,12 @@ REST_FRAMEWORK = {
 # default ("/accounts/login/"), matched by the explicit path in
 # config.urls; LOGIN_REDIRECT_URL points at a page that actually
 # exists instead of the Django default ("/accounts/profile/").
-LOGIN_REDIRECT_URL = "/pacientes/nuevo/"
+#
+# This used to point straight at "crear paciente" for every role, which
+# meant there was no way to navigate back to an EXISTING patient's
+# listas/informe/panel after logging in -- see the final-review fix
+# wave's finding 2. It now points at "Mis pacientes"
+# (`apps.pacientes.views.MisPacientesView`), which lists the user's
+# patients with links onward, and keeps "crear paciente" reachable from
+# there as a regular link rather than the forced landing page.
+LOGIN_REDIRECT_URL = "/pacientes/"
