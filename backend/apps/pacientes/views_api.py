@@ -23,6 +23,7 @@ from apps.pacientes.permissions import registrar_auditoria
 from apps.pacientes.serializers import (
     AutonomiaSerializer,
     InvitarCuidadorSerializer,
+    LogAuditoriaSerializer,
     PacienteCreateSerializer,
     PacienteSerializer,
     RelacionCuidadoSerializer,
@@ -182,3 +183,25 @@ class RelacionRevocarView(APIView):
             detalle=f"Revocado: {relacion.cuidador.username}",
         )
         return Response(RelacionCuidadoSerializer(relacion).data)
+
+
+class PacienteAuditoriaView(APIView):
+    """GET /api/pacientes/<id>/auditoria/ -- principal caregiver only.
+
+    Read-only: this view defines only `get`, so POST/PATCH/PUT/DELETE on
+    this path are rejected by DRF with 405 and never reach a write. The
+    log is newest first.
+    """
+
+    permission_classes = [IsAuthenticated, EsCuidadorPrincipal]
+
+    def get(self, request, pk):
+        paciente = get_object_or_404(Paciente, pk=pk)
+        self.check_object_permissions(request, paciente)
+
+        logs = (
+            LogAuditoria.objects.filter(paciente=paciente)
+            .select_related("actor")
+            .order_by("-creado_en", "-id")
+        )
+        return Response(LogAuditoriaSerializer(logs, many=True).data)

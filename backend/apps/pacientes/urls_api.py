@@ -29,4 +29,9 @@ urlpatterns = [
         views_api.RelacionRevocarView.as_view(),
         name="relacion-revocar",
     ),
+    path(
+        "pacientes/<int:pk>/auditoria/",
+        views_api.PacienteAuditoriaView.as_view(),
+        name="paciente-auditoria",
+    ),
 ]

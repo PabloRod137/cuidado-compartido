@@ -8,7 +8,7 @@ not here.
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
-from apps.pacientes.models import Paciente, RelacionCuidado
+from apps.pacientes.models import LogAuditoria, Paciente, RelacionCuidado
 
 User = get_user_model()
 
@@ -102,3 +102,22 @@ class InvitarCuidadorSerializer(serializers.Serializer):
 
 class AutonomiaSerializer(serializers.Serializer):
     puede_autogestionarse = serializers.BooleanField()
+
+
+class LogAuditoriaSerializer(serializers.ModelSerializer):
+    """Read-only shape for GET /api/pacientes/<id>/auditoria/."""
+
+    actor_username = serializers.CharField(source="actor.username", read_only=True)
+
+    class Meta:
+        model = LogAuditoria
+        fields = [
+            "id",
+            "paciente",
+            "actor",
+            "actor_username",
+            "accion",
+            "detalle",
+            "creado_en",
+        ]
+        read_only_fields = fields
