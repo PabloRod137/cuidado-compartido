@@ -12,6 +12,7 @@ import pytest
 from django.contrib.auth import get_user_model
 
 from apps.pacientes.models import LogAuditoria, Paciente, RelacionCuidado
+from apps.pacientes.permissions import puede_registrar
 from apps.pacientes.tests.factories import PacienteFactory, UserFactory
 from apps.seguimiento.models import RegistroToma
 from apps.seguimiento.tests.factories import HorarioFactory, NotaFactory
@@ -52,6 +53,8 @@ def test_crear_paciente_creates_paciente_and_relacion_principal(api_client):
     resp = api_client.post(
         "/api/pacientes/",
         {
+            "username": "abuela_rosa",
+            "password": "s3cret-pass-123",
             "nombre": "Abuela Rosa",
             "fecha_nacimiento": "1940-05-10",
             "condiciones_cronicas": "Hipertension",
@@ -62,7 +65,11 @@ def test_crear_paciente_creates_paciente_and_relacion_principal(api_client):
 
     assert resp.status_code == 201
     paciente = Paciente.objects.get(pk=resp.data["id"])
-    assert paciente.usuario_id == user.id
+    # The patient has their own, distinct account -- never the submitting
+    # caregiver's. Conflating the two made `puede_autogestionarse` dead
+    # code (see test_puede_registrar_denies_non_autonomous_patient_on_their_own_record).
+    assert paciente.usuario_id != user.id
+    assert paciente.usuario.username == "abuela_rosa"
     assert paciente.nombre == "Abuela Rosa"
     relacion = RelacionCuidado.objects.get(paciente=paciente, cuidador=user)
     assert relacion.rol == RelacionCuidado.Rol.PRINCIPAL
@@ -77,6 +84,43 @@ def test_crear_paciente_requires_authentication(api_client):
         format="json",
     )
     assert resp.status_code in (401, 403)
+
+
+@pytest.mark.django_db
+def test_puede_registrar_denies_non_autonomous_patient_on_their_own_record(api_client):
+    """Review Focus: this is the bug the controller flagged -- when
+    `Paciente.usuario` was set to the submitting caregiver's own
+    `request.user`, that caregiver was simultaneously the patient's
+    principal cuidador, so `es_cuidador` always returned True and
+    `puede_autogestionarse` was never actually consulted. Now that the
+    patient gets their own, distinct account, this is testable: the
+    principal (the caller) may act, but the patient's own account -- by
+    default `puede_autogestionarse=False` -- may not."""
+    principal = UserFactory()
+    api_client.force_authenticate(principal)
+
+    resp = api_client.post(
+        "/api/pacientes/",
+        {
+            "username": "paciente_no_autonomo",
+            "password": "s3cret-pass-123",
+            "nombre": "Abuelo Pedro",
+            "fecha_nacimiento": "1938-02-20",
+        },
+        format="json",
+    )
+    assert resp.status_code == 201
+    paciente = Paciente.objects.get(pk=resp.data["id"])
+    assert paciente.puede_autogestionarse is False
+    assert paciente.usuario_id != principal.id
+
+    # The principal caregiver (who submitted the request) can act.
+    assert puede_registrar(principal, paciente) is True
+    # The patient's own account cannot: no active RelacionCuidado of
+    # their own, and puede_autogestionarse is False. Registering tomas
+    # or notas isn't implemented yet (later tasks), so this is checked
+    # directly against the permission function.
+    assert puede_registrar(paciente.usuario, paciente) is False
 
 
 # -- GET /api/pacientes/<id>/ ------------------------------------------------

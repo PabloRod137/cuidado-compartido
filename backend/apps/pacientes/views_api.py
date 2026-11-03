@@ -32,15 +32,27 @@ User = get_user_model()
 
 
 class PacienteCreateView(APIView):
-    """POST /api/pacientes/ -- creates a `Paciente` owned by
-    `request.user` and makes `request.user` its principal caregiver."""
+    """POST /api/pacientes/ -- creates a brand-new `User` for the patient
+    being registered (a distinct person from the caller, e.g. an adult
+    child registering their elderly parent) and makes `request.user` --
+    the caller -- its principal caregiver.
+
+    `Paciente.usuario` is never `request.user`: see
+    `PacienteCreateSerializer` for why, and `permissions.puede_registrar`
+    for the autonomy-gating bug this separation keeps alive.
+    """
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
         serializer = PacienteCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        paciente = serializer.save(usuario=request.user)
+        validated_data = dict(serializer.validated_data)
+        username = validated_data.pop("username")
+        password = validated_data.pop("password")
+
+        paciente_usuario = User.objects.create_user(username=username, password=password)
+        paciente = Paciente.objects.create(usuario=paciente_usuario, **validated_data)
         RelacionCuidado.objects.create(
             cuidador=request.user,
             paciente=paciente,

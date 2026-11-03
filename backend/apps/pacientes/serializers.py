@@ -33,22 +33,37 @@ class PacienteSerializer(serializers.ModelSerializer):
 class PacienteCreateSerializer(serializers.ModelSerializer):
     """Write shape for POST /api/pacientes/.
 
-    `usuario` is never taken from the request body: the view sets it to
-    `request.user`, and creates the principal `RelacionCuidado` alongside
-    it. `activo` is not writable here either -- new patients are always
-    active.
+    The patient being registered is a distinct person from the caregiver
+    submitting the request (e.g. an adult child registering their elderly
+    parent), so this creates a brand-new `User` for the patient themself
+    -- the same pattern `InvitarCuidadorSerializer` uses for an invited
+    secondary caregiver. `usuario` is never taken from the request body
+    and is never `request.user`: the view creates this new `User` and
+    assigns it, then creates the principal `RelacionCuidado` with
+    `request.user` (the submitter) as the caregiver. `activo` is not
+    writable here either -- new patients are always active.
     """
+
+    username = serializers.CharField(max_length=150, write_only=True)
+    password = serializers.CharField(write_only=True, min_length=8)
 
     class Meta:
         model = Paciente
         fields = [
             "id",
+            "username",
+            "password",
             "nombre",
             "fecha_nacimiento",
             "condiciones_cronicas",
             "puede_autogestionarse",
         ]
         read_only_fields = ["id"]
+
+    def validate_username(self, value):
+        if User.objects.filter(username=value).exists():
+            raise serializers.ValidationError("Ya existe un usuario con ese nombre.")
+        return value
 
 
 class RelacionCuidadoSerializer(serializers.ModelSerializer):
