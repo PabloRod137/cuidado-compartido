@@ -24,8 +24,12 @@ from apps.pacientes.api_permissions import (
 )
 from apps.pacientes.models import Paciente
 from apps.seguimiento import services
-from apps.seguimiento.models import Horario, Medicacion
-from apps.seguimiento.serializers import MedicacionSerializer, RegistroTomaSerializer
+from apps.seguimiento.models import Horario, Medicacion, Nota
+from apps.seguimiento.serializers import (
+    MedicacionSerializer,
+    NotaSerializer,
+    RegistroTomaSerializer,
+)
 
 
 class MedicacionListCreateView(APIView):
@@ -118,3 +122,58 @@ class RegistrarTomaView(APIView):
         return Response(
             RegistroTomaSerializer(registro).data, status=status.HTTP_201_CREATED
         )
+
+
+class NotaListCreateView(APIView):
+    """GET/POST /api/pacientes/<id>/notas/
+
+    GET: any active cuidador of the patient, or the patient themself
+    (soft-deleted notas are excluded).
+    POST: any active cuidador, or the patient themself when they may
+    self-manage -- the exact `PuedeRegistrar` contract (Task 8), same
+    rule as registering a toma.
+    """
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsAuthenticated(), PuedeRegistrar()]
+        return [IsAuthenticated(), EsCuidadorDelPaciente()]
+
+    def get(self, request, pk):
+        paciente = get_object_or_404(Paciente, pk=pk)
+        self.check_object_permissions(request, paciente)
+
+        notas = Nota.objects.filter(paciente=paciente, eliminada=False)
+        return Response(NotaSerializer(notas, many=True).data)
+
+    def post(self, request, pk):
+        paciente = get_object_or_404(Paciente, pk=pk)
+        self.check_object_permissions(request, paciente)
+
+        serializer = NotaSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        nota = serializer.save(paciente=paciente, autor=request.user)
+        return Response(NotaSerializer(nota).data, status=status.HTTP_201_CREATED)
+
+
+class NotaEliminarView(APIView):
+    """PATCH /api/notas/<id>/eliminar/ -- the *only* mutation route for
+    `Nota`. Soft-deletes it (sets `eliminada=True`) and nothing else:
+    no request body field is read or applied, so there is no way to
+    smuggle a `texto` change through this action. Principal cuidador
+    only -- deliberately stricter than `PuedeRegistrar`'s create rule.
+
+    There is intentionally no general update view/route for `Nota`
+    anywhere in this module or in `urls_api.py`: `texto` is immutable
+    once created, per the task brief's Review Focus.
+    """
+
+    permission_classes = [IsAuthenticated, EsCuidadorPrincipal]
+
+    def patch(self, request, pk):
+        nota = get_object_or_404(Nota, pk=pk)
+        self.check_object_permissions(request, nota.paciente)
+
+        nota.eliminada = True
+        nota.save(update_fields=["eliminada"])
+        return Response(NotaSerializer(nota).data)

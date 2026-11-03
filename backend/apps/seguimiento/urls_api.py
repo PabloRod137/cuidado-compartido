@@ -20,4 +20,14 @@ urlpatterns = [
         views_api.RegistrarTomaView.as_view(),
         name="horario-registrar-toma",
     ),
+    path(
+        "pacientes/<int:pk>/notas/",
+        views_api.NotaListCreateView.as_view(),
+        name="nota-list-create",
+    ),
+    path(
+        "notas/<int:pk>/eliminar/",
+        views_api.NotaEliminarView.as_view(),
+        name="nota-eliminar",
+    ),
 ]

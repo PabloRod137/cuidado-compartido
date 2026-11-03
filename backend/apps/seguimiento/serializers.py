@@ -6,7 +6,7 @@ These only shape request/response data. Permission checks live in
 """
 from rest_framework import serializers
 
-from apps.seguimiento.models import Horario, Medicacion, RegistroToma
+from apps.seguimiento.models import Horario, Medicacion, Nota, RegistroToma
 
 
 class HorarioSerializer(serializers.ModelSerializer):
@@ -78,3 +78,22 @@ class RegistroTomaSerializer(serializers.ModelSerializer):
         model = RegistroToma
         fields = ["id", "horario", "fecha", "tomada", "fecha_hora_registro", "registrado_por"]
         read_only_fields = fields
+
+
+class NotaSerializer(serializers.ModelSerializer):
+    """Read/create shape for `Nota`.
+
+    `Nota` is intentionally immutable at the API level: there is no
+    update endpoint anywhere (enforced by the absence of a route in
+    `urls_api.py`, not by a read-only field here -- see that module's
+    docstring). This serializer only ever backs `GET`/`POST
+    /api/pacientes/<id>/notas/`. `paciente` and `autor` are read-only:
+    the view resolves `paciente` from the URL and `autor` from
+    `request.user`, the same pattern as `MedicacionSerializer` keeps
+    `paciente` out of the writable body.
+    """
+
+    class Meta:
+        model = Nota
+        fields = ["id", "paciente", "autor", "texto", "creado_en", "eliminada"]
+        read_only_fields = ["id", "paciente", "autor", "creado_en", "eliminada"]
