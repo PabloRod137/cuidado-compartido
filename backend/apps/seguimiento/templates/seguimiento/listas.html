@@ -1,0 +1,103 @@
+{% extends "pacientes/base.html" %}
+
+{% block title %}Seguimiento de {{ paciente.nombre }}{% endblock %}
+
+{% block content %}
+    <h1>Seguimiento de {{ paciente.nombre }}</h1>
+
+    <h2>Medicación</h2>
+    {% if puede_gestionar_medicacion %}
+        <p><a href="{% url 'seguimiento:medicacion_crear' paciente.pk %}">Nueva medicación</a></p>
+    {% endif %}
+    {% if medicaciones %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Fármaco</th>
+                    <th>Dosis</th>
+                    <th>Horarios</th>
+                    <th>Activa</th>
+                    {% if puede_gestionar_medicacion %}<th>Acciones</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for medicacion in medicaciones %}
+                    <tr>
+                        <td>{{ medicacion.farmaco }}</td>
+                        <td>{{ medicacion.dosis }}</td>
+                        <td>
+                            {% for horario in medicacion.horarios.all %}
+                                {{ horario.hora }}{% if not forloop.last %}, {% endif %}
+                            {% endfor %}
+                        </td>
+                        <td>{{ medicacion.activa|yesno:"Sí,No" }}</td>
+                        {% if puede_gestionar_medicacion %}
+                            <td>
+                                <a href="{% url 'seguimiento:medicacion_editar' medicacion.pk %}">Editar</a>
+                                <form action="{% url 'seguimiento:medicacion_eliminar' medicacion.pk %}" method="post" style="display:inline">
+                                    {% csrf_token %}
+                                    <button type="submit">Eliminar</button>
+                                </form>
+                            </td>
+                        {% endif %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>Sin medicaciones registradas.</p>
+    {% endif %}
+
+    <h2>Notas</h2>
+    {% if puede_registrar_nota %}
+        <p><a href="{% url 'seguimiento:nota_crear' paciente.pk %}">Nueva nota</a></p>
+    {% endif %}
+    {% if notas %}
+        <ul>
+            {% for nota in notas %}
+                <li>{{ nota.creado_en }} &mdash; {{ nota.autor.username }}: {{ nota.texto }}</li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>Sin notas registradas.</p>
+    {% endif %}
+
+    <h2>Citas</h2>
+    {% if puede_gestionar_citas %}
+        <p><a href="{% url 'seguimiento:cita_crear' paciente.pk %}">Nueva cita</a></p>
+    {% endif %}
+    {% if citas %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Motivo</th>
+                    <th>Fecha</th>
+                    <th>Lugar</th>
+                    <th>Acompaña</th>
+                    {% if puede_gestionar_citas %}<th>Acciones</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for cita in citas %}
+                    <tr>
+                        <td>{{ cita.motivo }}</td>
+                        <td>{{ cita.fecha_hora }}</td>
+                        <td>{{ cita.lugar }}</td>
+                        <td>{{ cita.acompana }}</td>
+                        {% if puede_gestionar_citas %}
+                            <td>
+                                <a href="{% url 'seguimiento:cita_editar' cita.pk %}">Editar</a>
+                                <form action="{% url 'seguimiento:cita_eliminar' cita.pk %}" method="post" style="display:inline">
+                                    {% csrf_token %}
+                                    <button type="submit">Eliminar</button>
+                                </form>
+                            </td>
+                        {% endif %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>Sin citas registradas.</p>
+    {% endif %}
+{% endblock %}

@@ -21,4 +21,8 @@ urlpatterns = [
     ),
     path("accounts/logout/", auth_views.LogoutView.as_view(next_page="login"), name="logout"),
     path("pacientes/", include("apps.pacientes.urls")),
+    # apps.seguimiento.urls defines its own full path shapes (including
+    # the "pacientes/<id>/..." segment where relevant), so it is
+    # included at the root rather than nested under another prefix.
+    path("", include("apps.seguimiento.urls")),
 ]

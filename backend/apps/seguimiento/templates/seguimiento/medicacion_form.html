@@ -1,0 +1,25 @@
+{% extends "pacientes/base.html" %}
+
+{% block title %}Medicación de {{ paciente.nombre }}{% endblock %}
+
+{% block content %}
+    <h1>{% if form.instance.pk %}Editar medicación{% else %}Nueva medicación{% endif %} de {{ paciente.nombre }}</h1>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {{ form.as_p }}
+
+        <h2>Horarios</h2>
+        {{ horario_formset.management_form }}
+        {{ horario_formset.non_form_errors }}
+        {% for horario_form in horario_formset %}
+            {{ horario_form.non_field_errors }}
+            {{ horario_form.as_p }}
+        {% endfor %}
+
+        <button type="submit">Guardar</button>
+    </form>
+    <p>
+        <a href="{% url 'seguimiento:listas' paciente.pk %}">Volver al seguimiento</a>
+    </p>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "pacientes/base.html" %}
+
+{% block title %}Nueva nota de {{ paciente.nombre }}{% endblock %}
+
+{% block content %}
+    <h1>Nueva nota de {{ paciente.nombre }}</h1>
+    <p>Las notas no se pueden editar una vez creadas.</p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {{ form.as_p }}
+        <button type="submit">Guardar nota</button>
+    </form>
+    <p>
+        <a href="{% url 'seguimiento:listas' paciente.pk %}">Volver al seguimiento</a>
+    </p>
+{% endblock %}
