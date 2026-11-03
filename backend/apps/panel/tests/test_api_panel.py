@@ -102,6 +102,75 @@ def test_panel_proxima_cita_picks_earliest_when_several_within_7_days(api_client
 
 
 @pytest.mark.django_db
+def test_panel_proxima_cita_present_at_exact_upper_bound(api_client, monkeypatch):
+    """A cita at exactly now + 7 days IS included (upper bound inclusive).
+
+    The view's "now" is frozen (via monkeypatch) to the same instant used to
+    compute the cita's fecha_hora, so the comparison is a genuine equality
+    check rather than an approximate one that real elapsed time would blur.
+    """
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    frozen_now = timezone.now()
+    cita = CitaFactory(paciente=paciente, fecha_hora=frozen_now + timedelta(days=7))
+    monkeypatch.setattr("apps.panel.views_api.timezone.now", lambda: frozen_now)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.get(f"/api/pacientes/{paciente.id}/panel/")
+
+    assert resp.status_code == 200
+    assert resp.data["proxima_cita"] is not None
+    assert resp.data["proxima_cita"]["id"] == cita.id
+
+
+@pytest.mark.django_db
+def test_panel_proxima_cita_null_just_past_upper_bound(api_client, monkeypatch):
+    """A cita one second past now + 7 days is NOT included.
+
+    Same frozen-"now" technique as the inclusive-bound test above, proving
+    the upper bound actually excludes beyond it (a regression to a wider
+    bound, or an always-true comparison, would make this fail).
+    """
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    frozen_now = timezone.now()
+    CitaFactory(
+        paciente=paciente,
+        fecha_hora=frozen_now + timedelta(days=7, seconds=1),
+    )
+    monkeypatch.setattr("apps.panel.views_api.timezone.now", lambda: frozen_now)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.get(f"/api/pacientes/{paciente.id}/panel/")
+
+    assert resp.status_code == 200
+    assert resp.data["proxima_cita"] is None
+
+
+@pytest.mark.django_db
+def test_panel_proxima_cita_present_at_exact_lower_bound(api_client, monkeypatch):
+    """A cita at exactly now IS included (lower bound inclusive, not exclusive).
+
+    Same frozen-"now" technique: without it, the cita's fecha_hora (set
+    during test setup) would always be a hair earlier than the view's real
+    `timezone.now()`, so the comparison would never actually land on the
+    boundary.
+    """
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    frozen_now = timezone.now()
+    cita = CitaFactory(paciente=paciente, fecha_hora=frozen_now)
+    monkeypatch.setattr("apps.panel.views_api.timezone.now", lambda: frozen_now)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.get(f"/api/pacientes/{paciente.id}/panel/")
+
+    assert resp.status_code == 200
+    assert resp.data["proxima_cita"] is not None
+    assert resp.data["proxima_cita"]["id"] == cita.id
+
+
+@pytest.mark.django_db
 def test_panel_proxima_cita_null_when_none_within_7_days(api_client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
