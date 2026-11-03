@@ -16,13 +16,66 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
-from django.views.generic import FormView, ListView
+from django.views.generic import FormView, ListView, TemplateView, View
 
 from apps.pacientes.forms import AutonomiaForm, CuidadorInviteForm, PacienteCreateForm
 from apps.pacientes.models import LogAuditoria, Paciente, RelacionCuidado
-from apps.pacientes.permissions import es_principal, registrar_auditoria
+from apps.pacientes.permissions import (
+    RevocarUltimoPrincipalError,
+    es_principal,
+    registrar_auditoria,
+    revocar_relacion,
+)
 
 User = get_user_model()
+
+
+class MisPacientesView(LoginRequiredMixin, TemplateView):
+    """GET /pacientes/ -- "Mis pacientes": the landing page after login
+    (`settings.LOGIN_REDIRECT_URL`).
+
+    Lists every `Paciente` the logged-in user has an active
+    `RelacionCuidado` for (as principal or secundario cuidador), plus
+    the user's own `Paciente` record if they are a patient themself.
+    Each row links onward to that patient's `listas`
+    (medicación/notas/citas), `informe` and the React `panel`, and --
+    for a principal only -- to cuidador management/autonomía/auditoría.
+    `PacienteCreateView` ("crear paciente") stays reachable from here as
+    a plain link, never the forced landing destination.
+    """
+
+    template_name = "pacientes/mis_pacientes.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        user = self.request.user
+
+        pacientes_como_cuidador = list(
+            Paciente.objects.filter(
+                relaciones_cuidado__cuidador=user, relaciones_cuidado__activo=True
+            )
+            .distinct()
+            .order_by("nombre")
+        )
+        ids_vistos = {paciente.id for paciente in pacientes_como_cuidador}
+
+        filas = [
+            {"paciente": paciente, "es_principal": es_principal(user, paciente)}
+            for paciente in pacientes_como_cuidador
+        ]
+
+        # The patient's own login account also has a `Paciente` record
+        # (see `PacienteCreateView`'s docstring: it is always a
+        # brand-new, distinct `User`, never reused for a caregiver), so
+        # it won't already be in `pacientes_como_cuidador` above unless
+        # that account also happens to be its own cuidador (never the
+        # case in this project, but checked anyway via `ids_vistos`).
+        paciente_propio = getattr(user, "paciente", None)
+        if paciente_propio is not None and paciente_propio.id not in ids_vistos:
+            filas.append({"paciente": paciente_propio, "es_principal": False})
+
+        context["filas"] = filas
+        return context
 
 
 class PacienteEsPrincipalMixin(UserPassesTestMixin):

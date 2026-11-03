@@ -1,0 +1,45 @@
+{% extends "pacientes/base.html" %}
+
+{% block title %}Mis pacientes{% endblock %}
+
+{% block content %}
+    <h1>Mis pacientes</h1>
+    {% if filas %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Paciente</th>
+                    <th>Enlaces</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for fila in filas %}
+                    <tr>
+                        <td>
+                            {{ fila.paciente.nombre }}
+                            {% if not fila.paciente.activo %}(archivado){% endif %}
+                        </td>
+                        <td>
+                            <a href="{% url 'seguimiento:listas' fila.paciente.pk %}">Listas</a>
+                            &middot;
+                            <a href="{% url 'panel:informe' fila.paciente.pk %}">Informe</a>
+                            &middot;
+                            <a href="{% url 'panel:panel-app' fila.paciente.pk %}">Panel</a>
+                            {% if fila.es_principal %}
+                                &middot;
+                                <a href="{% url 'pacientes:cuidadores' fila.paciente.pk %}">Cuidadores</a>
+                                &middot;
+                                <a href="{% url 'pacientes:autonomia' fila.paciente.pk %}">Autonomía</a>
+                                &middot;
+                                <a href="{% url 'pacientes:auditoria' fila.paciente.pk %}">Auditoría</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>Todavía no tienes pacientes asociados.</p>
+    {% endif %}
+    <p><a href="{% url 'pacientes:paciente-create' %}">Registrar nuevo paciente</a></p>
+{% endblock %}

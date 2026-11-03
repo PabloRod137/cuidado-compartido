@@ -40,6 +40,111 @@ def _make_secundario(paciente, activo=True):
     return secundario
 
 
+# -- GET /pacientes/ ("Mis pacientes" -- finding 2 of the final review) -----
+
+
+@pytest.mark.django_db
+def test_mis_pacientes_requires_login_redirects_anonymous(client):
+    resp = client.get(reverse("pacientes:mis-pacientes"))
+    assert resp.status_code == 302
+
+
+@pytest.mark.django_db
+def test_mis_pacientes_is_the_login_redirect_target(client):
+    """Review Focus: before this fix, LOGIN_REDIRECT_URL always sent
+    every role straight to "crear paciente", with no page listing a
+    user's existing patients to navigate from."""
+    User.objects.create_user(username="ana", password="s3cret-pass-123")
+
+    resp = client.post(reverse("login"), {"username": "ana", "password": "s3cret-pass-123"})
+
+    assert resp.status_code == 302
+    assert resp.url == reverse("pacientes:mis-pacientes")
+
+
+@pytest.mark.django_db
+def test_principal_sees_their_patient_with_links_in_mis_pacientes(client):
+    paciente = PacienteFactory(nombre="Abuela Rosa")
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:mis-pacientes"))
+
+    assert resp.status_code == 200
+    assert b"Abuela Rosa" in resp.content
+    assert reverse("seguimiento:listas", args=[paciente.id]).encode() in resp.content
+    assert reverse("panel:informe", args=[paciente.id]).encode() in resp.content
+    assert reverse("panel:panel-app", args=[paciente.id]).encode() in resp.content
+    # Principal-only management links are offered too.
+    assert reverse("pacientes:cuidadores", args=[paciente.id]).encode() in resp.content
+    assert reverse("pacientes:auditoria", args=[paciente.id]).encode() in resp.content
+
+
+@pytest.mark.django_db
+def test_secundario_sees_patient_but_not_principal_only_links_in_mis_pacientes(client):
+    paciente = PacienteFactory(nombre="Abuelo Pedro")
+    secundario = _make_secundario(paciente)
+    client.force_login(secundario)
+
+    resp = client.get(reverse("pacientes:mis-pacientes"))
+
+    assert resp.status_code == 200
+    assert b"Abuelo Pedro" in resp.content
+    assert reverse("seguimiento:listas", args=[paciente.id]).encode() in resp.content
+    # Not a principal: no link to cuidador management/auditoria.
+    assert reverse("pacientes:auditoria", args=[paciente.id]).encode() not in resp.content
+
+
+@pytest.mark.django_db
+def test_patient_sees_their_own_record_in_mis_pacientes(client):
+    paciente = PacienteFactory(nombre="Paciente Autonomo")
+    client.force_login(paciente.usuario)
+
+    resp = client.get(reverse("pacientes:mis-pacientes"))
+
+    assert resp.status_code == 200
+    assert b"Paciente Autonomo" in resp.content
+    assert reverse("seguimiento:listas", args=[paciente.id]).encode() in resp.content
+
+
+@pytest.mark.django_db
+def test_user_with_no_patients_sees_empty_state_in_mis_pacientes(client):
+    user = UserFactory()
+    client.force_login(user)
+
+    resp = client.get(reverse("pacientes:mis-pacientes"))
+
+    assert resp.status_code == 200
+    assert b"Todav" in resp.content  # "Todavia no tienes pacientes..."
+
+
+@pytest.mark.django_db
+def test_mis_pacientes_never_shows_an_unrelated_users_patient(client):
+    """Cross-user isolation: a caregiver must only ever see their own
+    patients here, never another caregiver's."""
+    paciente_ajeno = PacienteFactory(nombre="Paciente de Otro")
+    _make_principal(paciente_ajeno)
+    unrelated = UserFactory()
+    client.force_login(unrelated)
+
+    resp = client.get(reverse("pacientes:mis-pacientes"))
+
+    assert resp.status_code == 200
+    assert b"Paciente de Otro" not in resp.content
+
+
+@pytest.mark.django_db
+def test_revoked_secundario_no_longer_sees_patient_in_mis_pacientes(client):
+    paciente = PacienteFactory(nombre="Paciente Revocado")
+    secundario = _make_secundario(paciente, activo=False)
+    client.force_login(secundario)
+
+    resp = client.get(reverse("pacientes:mis-pacientes"))
+
+    assert resp.status_code == 200
+    assert b"Paciente Revocado" not in resp.content
+
+
 # -- Login / logout (django.contrib.auth.views, our own template) ----------
 
 

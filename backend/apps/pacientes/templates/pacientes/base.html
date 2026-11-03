@@ -21,6 +21,7 @@
     <nav>
         {% if user.is_authenticated %}
             Conectado como {{ user.username }}
+            &mdash; <a href="{% url 'pacientes:mis-pacientes' %}">Mis pacientes</a>
             &mdash; <a href="{% url 'pacientes:paciente-create' %}">Nuevo paciente</a>
             <form action="{% url 'logout' %}" method="post" style="display:inline">
                 {% csrf_token %}

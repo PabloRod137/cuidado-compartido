@@ -11,6 +11,7 @@ from apps.pacientes import views
 app_name = "pacientes"
 
 urlpatterns = [
+    path("", views.MisPacientesView.as_view(), name="mis-pacientes"),
     path("nuevo/", views.PacienteCreateView.as_view(), name="paciente-create"),
     path(
         "<int:pk>/cuidadores/nuevo/",
