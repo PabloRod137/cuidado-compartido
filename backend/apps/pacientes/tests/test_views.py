@@ -459,3 +459,83 @@ def test_auditoria_view_rejects_post(client):
     resp = client.post(reverse("pacientes:auditoria", args=[paciente.id]), {})
 
     assert resp.status_code == 405
+
+
+# -- GET /pacientes/<id>/cuidadores/ and POST /pacientes/relaciones/<id>/revocar/
+# (finding 7 of the final review: minimal UI to revoke a secundario's access)
+
+
+@pytest.mark.django_db
+def test_cuidadores_list_requires_login_redirects_anonymous(client):
+    paciente = PacienteFactory()
+    resp = client.get(reverse("pacientes:cuidadores", args=[paciente.id]))
+    assert resp.status_code == 302
+
+
+@pytest.mark.django_db
+def test_secundario_gets_403_on_cuidadores_list(client):
+    paciente = PacienteFactory()
+    secundario = _make_secundario(paciente)
+    client.force_login(secundario)
+
+    resp = client.get(reverse("pacientes:cuidadores", args=[paciente.id]))
+
+    assert resp.status_code == 403
+
+
+@pytest.mark.django_db
+def test_principal_sees_principal_and_secundario_in_cuidadores_list(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    secundario = _make_secundario(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:cuidadores", args=[paciente.id]))
+
+    assert resp.status_code == 200
+    assert principal.username.encode() in resp.content
+    assert secundario.username.encode() in resp.content
+
+
+@pytest.mark.django_db
+def test_principal_can_revoke_secundario_via_template_action(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    secundario = _make_secundario(paciente)
+    relacion = RelacionCuidado.objects.get(paciente=paciente, cuidador=secundario)
+    client.force_login(principal)
+
+    resp = client.post(reverse("pacientes:relacion-revocar", args=[relacion.id]))
+
+    assert resp.status_code == 302
+    relacion.refresh_from_db()
+    assert relacion.activo is False
+
+
+@pytest.mark.django_db
+def test_revoking_last_active_principal_via_template_action_is_rejected(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    relacion = RelacionCuidado.objects.get(paciente=paciente, cuidador=principal)
+    client.force_login(principal)
+
+    resp = client.post(reverse("pacientes:relacion-revocar", args=[relacion.id]))
+
+    assert resp.status_code == 302
+    relacion.refresh_from_db()
+    assert relacion.activo is True
+
+
+@pytest.mark.django_db
+def test_secundario_cannot_revoke_via_template_action(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    secundario = _make_secundario(paciente)
+    relacion_principal = RelacionCuidado.objects.get(paciente=paciente, cuidador=principal)
+    client.force_login(secundario)
+
+    resp = client.post(reverse("pacientes:relacion-revocar", args=[relacion_principal.id]))
+
+    assert resp.status_code == 403
+    relacion_principal.refresh_from_db()
+    assert relacion_principal.activo is True

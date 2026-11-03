@@ -20,4 +20,10 @@ urlpatterns = [
     ),
     path("<int:pk>/autonomia/", views.AutonomiaUpdateView.as_view(), name="autonomia"),
     path("<int:pk>/auditoria/", views.AuditoriaListView.as_view(), name="auditoria"),
+    path("<int:pk>/cuidadores/", views.CuidadoresListView.as_view(), name="cuidadores"),
+    path(
+        "relaciones/<int:pk>/revocar/",
+        views.CuidadorRevocarView.as_view(),
+        name="relacion-revocar",
+    ),
 ]

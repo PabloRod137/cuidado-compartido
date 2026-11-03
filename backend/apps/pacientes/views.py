@@ -221,3 +221,84 @@ class AuditoriaListView(LoginRequiredMixin, PacienteEsPrincipalMixin, ListView):
         context = super().get_context_data(**kwargs)
         context["paciente"] = self.get_paciente()
         return context
+
+
+class CuidadoresListView(LoginRequiredMixin, PacienteEsPrincipalMixin, ListView):
+    """Lists a patient's active cuidadores (principal and secundario).
+    Principal only -- same access as `AuditoriaListView`.
+
+    The only action offered from here is revoking a SECUNDARIO
+    caregiver's access (`CuidadorRevocarView`, below): adding a second
+    principal has no UI yet in this pass -- a known, deliberate gap,
+    not an oversight (see the final-review fix wave's finding 7).
+    """
+
+    template_name = "pacientes/cuidadores_list.html"
+    context_object_name = "relaciones"
+
+    def get_queryset(self):
+        return (
+            RelacionCuidado.objects.filter(paciente=self.get_paciente(), activo=True)
+            .select_related("cuidador")
+            .order_by("rol", "cuidador__username")
+        )
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["paciente"] = self.get_paciente()
+        return context
+
+
+class RelacionEsPrincipalMixin(UserPassesTestMixin):
+    """Restricts a view to the active principal caregiver of the
+    `Paciente` linked to the `RelacionCuidado` identified by the `pk`
+    URL kwarg (not a `Paciente` pk directly) -- mirrors
+    `PacienteEsPrincipalMixin`, adapted for an action keyed by the
+    relación itself (same split `apps.seguimiento.views` uses between
+    `PacienteEnPkMixin` and `CitaObjetoMixin`/`MedicacionObjetoMixin`).
+    """
+
+    def get_relacion(self):
+        if not hasattr(self, "_relacion"):
+            self._relacion = get_object_or_404(RelacionCuidado, pk=self.kwargs["pk"])
+        return self._relacion
+
+    def test_func(self):
+        if not self.request.user.is_authenticated:
+            return False
+        return es_principal(self.request.user, self.get_relacion().paciente)
+
+
+class CuidadorRevocarView(LoginRequiredMixin, RelacionEsPrincipalMixin, View):
+    """POST-only: revokes a caregiver's `RelacionCuidado`. Principal
+    only, resolved from the relación's own patient (never trusted from
+    elsewhere in the URL), mirroring `views_api.RelacionRevocarView`.
+
+    Reuses `permissions.revocar_relacion` for the self-lockout guard --
+    revoking the last active principal is rejected with a flash error
+    instead of being applied -- the exact same function the API calls,
+    never a reimplementation. The template UI (`cuidadores_list.html`)
+    only ever renders a "Revocar" button for a SECUNDARIO row, so that
+    guard should never actually fire from this surface in practice; it
+    stays in the shared function regardless, since this view's own
+    permission check has no way to stop a crafted POST naming a
+    principal relación's id directly.
+    """
+
+    def post(self, request, *args, **kwargs):
+        relacion = self.get_relacion()
+        paciente = relacion.paciente
+        try:
+            revocar_relacion(relacion)
+        except RevocarUltimoPrincipalError as exc:
+            messages.error(request, str(exc))
+            return redirect(reverse("pacientes:cuidadores", args=[paciente.pk]))
+
+        registrar_auditoria(
+            actor=request.user,
+            paciente=paciente,
+            accion=LogAuditoria.Accion.RETIRAR_CUIDADOR,
+            detalle=f"Revocado: {relacion.cuidador.username}",
+        )
+        messages.success(request, f"Acceso de {relacion.cuidador.username} revocado.")
+        return redirect(reverse("pacientes:cuidadores", args=[paciente.pk]))

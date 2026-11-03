@@ -55,3 +55,42 @@ def registrar_auditoria(actor, paciente, accion, detalle=""):
     return LogAuditoria.objects.create(
         actor=actor, paciente=paciente, accion=accion, detalle=detalle
     )
+
+
+class RevocarUltimoPrincipalError(Exception):
+    """Raised by `revocar_relacion` when revoking a `RelacionCuidado`
+    would leave its `Paciente` with zero active principal cuidadores --
+    a self-lockout that would make the patient permanently
+    unmanageable (nobody left who could invite a new principal, change
+    autonomía, or archive/un-archive the record)."""
+
+
+def revocar_relacion(relacion):
+    """Sets `relacion.activo = False`, unless doing so would leave
+    `relacion.paciente` with no active principal `RelacionCuidado` at
+    all -- in which case this raises `RevocarUltimoPrincipalError`
+    instead of applying the change. Never deletes the row.
+
+    Single source of truth for this guard, shared by the API
+    (`views_api.RelacionRevocarView`) and the template action
+    (`apps.pacientes.views.CuidadorRevocarView`) -- never reimplemented
+    at either call site.
+    """
+    if relacion.rol == RelacionCuidado.Rol.PRINCIPAL:
+        quedaria_otro_principal = (
+            RelacionCuidado.objects.filter(
+                paciente=relacion.paciente,
+                rol=RelacionCuidado.Rol.PRINCIPAL,
+                activo=True,
+            )
+            .exclude(pk=relacion.pk)
+            .exists()
+        )
+        if not quedaria_otro_principal:
+            raise RevocarUltimoPrincipalError(
+                "No se puede revocar: el paciente quedaría sin ningún "
+                "cuidador principal activo."
+            )
+
+    relacion.activo = False
+    relacion.save(update_fields=["activo"])

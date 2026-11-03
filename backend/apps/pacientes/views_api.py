@@ -19,7 +19,11 @@ from rest_framework.views import APIView
 
 from apps.pacientes.api_permissions import EsCuidadorDelPaciente, EsCuidadorPrincipal
 from apps.pacientes.models import LogAuditoria, Paciente, RelacionCuidado
-from apps.pacientes.permissions import registrar_auditoria
+from apps.pacientes.permissions import (
+    RevocarUltimoPrincipalError,
+    registrar_auditoria,
+    revocar_relacion,
+)
 from apps.pacientes.serializers import (
     AutonomiaSerializer,
     InvitarCuidadorSerializer,
@@ -174,8 +178,11 @@ class RelacionRevocarView(APIView):
         # RelacionCuidado -- resolve it explicitly.
         self.check_object_permissions(request, relacion.paciente)
 
-        relacion.activo = False
-        relacion.save(update_fields=["activo"])
+        try:
+            revocar_relacion(relacion)
+        except RevocarUltimoPrincipalError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+
         registrar_auditoria(
             actor=request.user,
             paciente=relacion.paciente,

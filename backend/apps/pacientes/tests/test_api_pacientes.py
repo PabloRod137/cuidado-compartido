@@ -398,6 +398,41 @@ def test_revoking_access_keeps_past_registrotoma_and_nota_intact(api_client):
 
 
 @pytest.mark.django_db
+def test_revoking_last_active_principal_is_rejected(api_client):
+    """Review Focus (finding 7 of the final review): revoking the last
+    remaining active principal -- including revoking yourself -- must
+    be rejected, or the patient is left with nobody who can manage
+    their record at all."""
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    relacion = RelacionCuidado.objects.get(paciente=paciente, cuidador=principal)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.patch(f"/api/relaciones/{relacion.id}/revocar/", {}, format="json")
+
+    assert resp.status_code in (400, 409)
+    relacion.refresh_from_db()
+    assert relacion.activo is True
+
+
+@pytest.mark.django_db
+def test_revoking_secundario_with_another_active_principal_succeeds(api_client):
+    """Sanity check alongside the lockout guard: revoking a SECUNDARIO
+    must still work normally when a principal remains active."""
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    secundario = _make_secundario(paciente)
+    relacion = RelacionCuidado.objects.get(paciente=paciente, cuidador=secundario)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.patch(f"/api/relaciones/{relacion.id}/revocar/", {}, format="json")
+
+    assert resp.status_code == 200
+    relacion.refresh_from_db()
+    assert relacion.activo is False
+
+
+@pytest.mark.django_db
 def test_revoking_nonexistent_relacion_returns_404(api_client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)

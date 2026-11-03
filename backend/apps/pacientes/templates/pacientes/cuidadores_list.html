@@ -1,0 +1,43 @@
+{% extends "pacientes/base.html" %}
+
+{% block title %}Cuidadores de {{ paciente.nombre }}{% endblock %}
+
+{% block content %}
+    <h1>Cuidadores de {{ paciente.nombre }}</h1>
+    {% if relaciones %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Cuidador</th>
+                    <th>Rol</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for relacion in relaciones %}
+                    <tr>
+                        <td>{{ relacion.cuidador.username }}</td>
+                        <td>{{ relacion.get_rol_display }}</td>
+                        <td>
+                            {% if relacion.rol == "secundario" %}
+                                <form action="{% url 'pacientes:relacion-revocar' relacion.pk %}" method="post" style="display:inline">
+                                    {% csrf_token %}
+                                    <button type="submit">Revocar</button>
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>Sin cuidadores activos.</p>
+    {% endif %}
+    <p>
+        <a href="{% url 'pacientes:cuidador-create' paciente.pk %}">Invitar cuidador</a>
+        &middot;
+        <a href="{% url 'pacientes:autonomia' paciente.pk %}">Gestionar autonomía</a>
+        &middot;
+        <a href="{% url 'pacientes:auditoria' paciente.pk %}">Ver auditoría</a>
+    </p>
+{% endblock %}
