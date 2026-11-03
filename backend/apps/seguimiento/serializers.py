@@ -1,0 +1,68 @@
+"""DRF serializers for the seguimiento app (Medicacion/Horario parts).
+
+These only shape request/response data. Permission checks live in
+`views_api.py` (object-level permission classes reused from
+`apps.pacientes.api_permissions`, never duplicated here).
+"""
+from rest_framework import serializers
+
+from apps.seguimiento.models import Horario, Medicacion
+
+
+class HorarioSerializer(serializers.ModelSerializer):
+    """Nested read/write shape for a `Horario` of a `Medicacion`."""
+
+    class Meta:
+        model = Horario
+        fields = ["id", "hora"]
+        read_only_fields = ["id"]
+
+
+class MedicacionSerializer(serializers.ModelSerializer):
+    """Read/write shape for `Medicacion`, with `Horario` nested and
+    writable (create and replace-on-update).
+
+    `paciente` is read-only here: the view resolves it from the URL
+    (`/api/pacientes/<id>/medicacion/`) and passes it into `save()`, the
+    same way `PacienteCreateSerializer` keeps `usuario` out of the
+    writable body -- never trusted from client input, to avoid a caller
+    smuggling a different patient id into the request body than the one
+    in the URL/permission check.
+    """
+
+    horarios = HorarioSerializer(many=True, required=False)
+
+    class Meta:
+        model = Medicacion
+        fields = [
+            "id",
+            "paciente",
+            "farmaco",
+            "dosis",
+            "fecha_inicio",
+            "fecha_fin",
+            "activa",
+            "horarios",
+        ]
+        read_only_fields = ["id", "paciente"]
+
+    def create(self, validated_data):
+        horarios_data = validated_data.pop("horarios", [])
+        medicacion = Medicacion.objects.create(**validated_data)
+        for horario_data in horarios_data:
+            Horario.objects.create(medicacion=medicacion, **horario_data)
+        return medicacion
+
+    def update(self, instance, validated_data):
+        horarios_data = validated_data.pop("horarios", None)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        if horarios_data is not None:
+            # Replace-all: simplest semantics for a nested writable
+            # collection with no stable client-supplied identity to match
+            # existing rows against.
+            instance.horarios.all().delete()
+            for horario_data in horarios_data:
+                Horario.objects.create(medicacion=instance, **horario_data)
+        return instance
