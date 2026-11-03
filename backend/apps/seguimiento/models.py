@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 from apps.pacientes.models import Paciente
@@ -33,3 +34,34 @@ class Horario(models.Model):
 
     def __str__(self):
         return f"{self.medicacion} a las {self.hora}"
+
+
+class RegistroToma(models.Model):
+    """Record that a scheduled dose was (or was not) taken on a given day.
+
+    Rows are created on demand, one per `(horario, fecha)`, only through
+    `services.registrar_toma`. There is no cron/Celery in this project:
+    "today's pending doses" are never pre-created — they are computed by
+    comparing active `Horario`s against which already have a row here
+    for today (see `services.tomas_pendientes_hoy`).
+    """
+
+    horario = models.ForeignKey(
+        Horario,
+        on_delete=models.PROTECT,
+        related_name="registros_toma",
+    )
+    fecha = models.DateField()
+    tomada = models.BooleanField(default=True)
+    fecha_hora_registro = models.DateTimeField(auto_now_add=True)
+    registrado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="registros_toma",
+    )
+
+    class Meta:
+        unique_together = ("horario", "fecha")
+
+    def __str__(self):
+        return f"{self.horario} - {self.fecha}"

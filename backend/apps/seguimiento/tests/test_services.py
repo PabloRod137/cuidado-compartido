@@ -1,0 +1,110 @@
+from datetime import date, timedelta
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.utils import timezone
+
+from apps.pacientes.tests.factories import UserFactory
+from apps.seguimiento.models import RegistroToma
+from apps.seguimiento.services import (
+    adherencia_ultimos_7_dias,
+    registrar_toma,
+    tomas_pendientes_hoy,
+)
+from apps.seguimiento.tests.factories import HorarioFactory, MedicacionFactory
+
+
+@pytest.mark.django_db
+def test_tomas_pendientes_hoy_excludes_medicacion_vencida():
+    medicacion_vencida = MedicacionFactory(fecha_fin=date.today() - timedelta(days=1))
+    HorarioFactory(medicacion=medicacion_vencida, hora="08:00")
+    assert tomas_pendientes_hoy(medicacion_vencida.paciente) == []
+
+
+@pytest.mark.django_db
+def test_tomas_pendientes_hoy_excludes_already_registered():
+    horario = HorarioFactory()
+    registrar_toma(horario, usuario=UserFactory())
+    assert tomas_pendientes_hoy(horario.medicacion.paciente) == []
+
+
+@pytest.mark.django_db
+def test_tomas_pendientes_hoy_includes_active_unregistered_horario():
+    horario = HorarioFactory(hora="09:00")
+    horario.refresh_from_db()
+    pendientes = tomas_pendientes_hoy(horario.medicacion.paciente)
+    assert pendientes == [
+        {
+            "horario_id": horario.id,
+            "farmaco": horario.medicacion.farmaco,
+            "hora": horario.hora,
+        }
+    ]
+
+
+@pytest.mark.django_db
+def test_tomas_pendientes_hoy_excludes_medicacion_not_yet_started():
+    medicacion_futura = MedicacionFactory(
+        fecha_inicio=date.today() + timedelta(days=1)
+    )
+    HorarioFactory(medicacion=medicacion_futura)
+    assert tomas_pendientes_hoy(medicacion_futura.paciente) == []
+
+
+@pytest.mark.django_db
+def test_tomas_pendientes_hoy_excludes_medicacion_inactiva():
+    medicacion_inactiva = MedicacionFactory(activa=False)
+    HorarioFactory(medicacion=medicacion_inactiva)
+    assert tomas_pendientes_hoy(medicacion_inactiva.paciente) == []
+
+
+@pytest.mark.django_db
+def test_adherencia_ultimos_7_dias_computes_percentage():
+    # 1 horario diario, 7 días esperados, 5 registradas -> 71.4
+    today = timezone.localdate()
+    horario = HorarioFactory(
+        medicacion__fecha_inicio=today - timedelta(days=30)
+    )
+    for i in range(5):
+        RegistroToma.objects.create(
+            horario=horario,
+            fecha=today - timedelta(days=i),
+            registrado_por=UserFactory(),
+        )
+    assert adherencia_ultimos_7_dias(horario.medicacion.paciente) == 71.4
+
+
+@pytest.mark.django_db
+def test_adherencia_ultimos_7_dias_is_zero_when_nothing_expected():
+    paciente = MedicacionFactory(activa=False).paciente
+    assert adherencia_ultimos_7_dias(paciente) == 0.0
+
+
+@pytest.mark.django_db
+def test_registrar_toma_creates_registro_for_today_by_default():
+    horario = HorarioFactory()
+    usuario = UserFactory()
+    registro = registrar_toma(horario, usuario=usuario)
+    assert registro.horario == horario
+    assert registro.fecha == timezone.localdate()
+    assert registro.registrado_por == usuario
+    assert registro.tomada is True
+
+
+@pytest.mark.django_db
+def test_registrar_toma_rejects_duplicate_for_same_day():
+    horario = HorarioFactory()
+    registrar_toma(horario, usuario=UserFactory())
+    with pytest.raises(ValidationError):
+        registrar_toma(horario, usuario=UserFactory())
+
+
+@pytest.mark.django_db
+def test_registrar_toma_rejects_when_medicacion_vencida():
+    medicacion_vencida = MedicacionFactory(
+        fecha_inicio=date.today() - timedelta(days=10),
+        fecha_fin=date.today() - timedelta(days=1),
+    )
+    horario = HorarioFactory(medicacion=medicacion_vencida)
+    with pytest.raises(ValidationError):
+        registrar_toma(horario, usuario=UserFactory())
