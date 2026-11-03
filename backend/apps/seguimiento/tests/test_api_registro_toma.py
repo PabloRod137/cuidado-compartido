@@ -108,6 +108,22 @@ def test_register_toma_requires_authentication(api_client):
 
 
 @pytest.mark.django_db
+def test_cannot_register_toma_for_archived_patient(api_client):
+    """Review Focus (finding 6 of the final review): archiving a
+    patient (`Paciente.activo=False`) must actually block new writes,
+    including registering a toma."""
+    paciente = PacienteFactory(puede_autogestionarse=True, activo=False)
+    medicacion = MedicacionFactory(paciente=paciente)
+    horario = HorarioFactory(medicacion=medicacion)
+    api_client.force_authenticate(paciente.usuario)
+
+    resp = api_client.post(f"/api/horarios/{horario.id}/registrar/")
+
+    assert resp.status_code in (400, 403)
+    assert not RegistroToma.objects.filter(horario=horario).exists()
+
+
+@pytest.mark.django_db
 def test_register_toma_for_inactive_medicacion_returns_400(api_client):
     paciente = PacienteFactory(puede_autogestionarse=True)
     medicacion = MedicacionFactory(paciente=paciente, activa=False)

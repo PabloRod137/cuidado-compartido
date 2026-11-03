@@ -42,6 +42,37 @@ def _make_secundario(paciente, activo=True):
 
 
 @pytest.mark.django_db
+def test_cannot_create_cita_for_archived_patient(api_client):
+    """Review Focus (finding 6 of the final review): archiving a
+    patient (`Paciente.activo=False`) must actually block new writes."""
+    paciente = PacienteFactory(activo=False)
+    principal = _make_principal(paciente)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.post(
+        f"/api/pacientes/{paciente.id}/citas/",
+        {"motivo": "Revision", "fecha_hora": "2026-12-01T10:00"},
+        format="json",
+    )
+
+    assert resp.status_code in (400, 403)
+    assert not Cita.objects.filter(paciente=paciente).exists()
+
+
+@pytest.mark.django_db
+def test_can_still_list_citas_for_archived_patient(api_client):
+    paciente = PacienteFactory(activo=False)
+    principal = _make_principal(paciente)
+    CitaFactory(paciente=paciente)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.get(f"/api/pacientes/{paciente.id}/citas/")
+
+    assert resp.status_code == 200
+    assert len(resp.data) == 1
+
+
+@pytest.mark.django_db
 def test_principal_can_create_cita(api_client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)

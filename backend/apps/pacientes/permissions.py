@@ -37,6 +37,17 @@ def puede_registrar(user, paciente):
     return es_el_propio_paciente and paciente.puede_autogestionarse
 
 
+def paciente_activo(paciente):
+    """True unless `paciente` has been archived (`Paciente.activo=False`).
+
+    Reused by write-permission checks on CREATE-only actions (new
+    Medicacion/Nota/Cita/RegistroToma rows) that must be blocked for an
+    archived patient, while leaving all read access -- and existing
+    update/delete endpoints not listed in that rule -- unaffected.
+    """
+    return paciente.activo
+
+
 def registrar_auditoria(actor, paciente, accion, detalle=""):
     """Append a LogAuditoria row recording that `actor` performed `accion`
     on `paciente`. Call this for every sensitive action; no other code should

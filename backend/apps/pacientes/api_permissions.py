@@ -16,6 +16,7 @@ from rest_framework.permissions import BasePermission
 from apps.pacientes.permissions import (
     es_cuidador,
     es_principal,
+    paciente_activo,
     puede_registrar,
     relacion_activa,
 )
@@ -60,3 +61,20 @@ class PuedeRegistrar(BasePermission):
 
     def has_object_permission(self, request, view, obj):
         return puede_registrar(request.user, obj)
+
+
+class PacienteActivo(BasePermission):
+    """Blocks creating a new Medicacion/Nota/Cita/RegistroToma for an
+    archived (`Paciente.activo=False`) patient.
+
+    Meant to be composed alongside a role permission class on
+    CREATE-only endpoints -- e.g.
+    `permission_classes = [IsAuthenticated, EsCuidadorPrincipal, PacienteActivo]`
+    -- never on a GET/read endpoint: archiving a patient must not take
+    away read access to their existing history.
+    """
+
+    message = "No se puede crear: el paciente está archivado."
+
+    def has_object_permission(self, request, view, obj):
+        return paciente_activo(obj)
