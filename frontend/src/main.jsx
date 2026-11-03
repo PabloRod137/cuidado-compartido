@@ -1,10 +1,13 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
-import App from './App.jsx'
+import Panel from './Panel.jsx'
 
-createRoot(document.getElementById('panel-root')).render(
+const mountNode = document.getElementById('panel-root')
+const pacienteId = mountNode.dataset.pacienteId
+
+createRoot(mountNode).render(
   <StrictMode>
-    <App />
+    <Panel pacienteId={pacienteId} />
   </StrictMode>,
 )
