@@ -4,6 +4,7 @@ These only shape request/response data. Permission checks live in
 `views_api.py` (object-level permission classes reused from
 `apps.pacientes.api_permissions`, never duplicated here).
 """
+from django.db import transaction
 from rest_framework import serializers
 
 from apps.seguimiento.models import Cita, Horario, Medicacion, Nota, RegistroToma
@@ -54,17 +55,28 @@ class MedicacionSerializer(serializers.ModelSerializer):
         return medicacion
 
     def update(self, instance, validated_data):
-        horarios_data = validated_data.pop("horarios", None)
-        for attr, value in validated_data.items():
-            setattr(instance, attr, value)
-        instance.save()
-        if horarios_data is not None:
-            # Replace-all: simplest semantics for a nested writable
-            # collection with no stable client-supplied identity to match
-            # existing rows against.
-            instance.horarios.all().delete()
-            for horario_data in horarios_data:
-                Horario.objects.create(medicacion=instance, **horario_data)
+        # Wrapped in a transaction: `instance.horarios.all().delete()`
+        # below can raise `ProtectedError` (a `Horario` with
+        # `RegistroToma` history is protected from deletion) partway
+        # through this method. Without this, the `dosis`/`farmaco`/etc.
+        # field changes already applied by `instance.save()` would
+        # commit even though the horarios replacement failed, leaving a
+        # half-applied update. The view (never this serializer) is
+        # responsible for catching `ProtectedError` and turning it into
+        # a clean response -- it propagates out of this `atomic()` block
+        # untouched, rolling back everything done here.
+        with transaction.atomic():
+            horarios_data = validated_data.pop("horarios", None)
+            for attr, value in validated_data.items():
+                setattr(instance, attr, value)
+            instance.save()
+            if horarios_data is not None:
+                # Replace-all: simplest semantics for a nested writable
+                # collection with no stable client-supplied identity to
+                # match existing rows against.
+                instance.horarios.all().delete()
+                for horario_data in horarios_data:
+                    Horario.objects.create(medicacion=instance, **horario_data)
         return instance
 
 

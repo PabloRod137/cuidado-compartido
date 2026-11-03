@@ -26,6 +26,7 @@ from apps.pacientes.api_permissions import (
     EsCuidadorActivo,
     EsCuidadorDelPaciente,
     EsCuidadorPrincipal,
+    PacienteActivo,
     PuedeRegistrar,
 )
 from apps.pacientes.models import Paciente
@@ -48,7 +49,7 @@ class MedicacionListCreateView(APIView):
 
     def get_permissions(self):
         if self.request.method == "POST":
-            return [IsAuthenticated(), EsCuidadorPrincipal()]
+            return [IsAuthenticated(), EsCuidadorPrincipal(), PacienteActivo()]
         return [IsAuthenticated(), EsCuidadorDelPaciente()]
 
     def get(self, request, pk):
@@ -85,7 +86,23 @@ class MedicacionDetailView(APIView):
             medicacion, data=request.data, partial=True
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        try:
+            serializer.save()
+        except ProtectedError:
+            # A `horarios` replace-all tried to delete a `Horario` that
+            # still has `RegistroToma` history attached -- rejected
+            # rather than silently dropped. `serializer.update()` wraps
+            # its work in a transaction, so none of this request's other
+            # field changes (e.g. `dosis`) were committed either.
+            return Response(
+                {
+                    "detail": (
+                        "No se puede actualizar: uno de los horarios "
+                        "tiene registros de toma asociados."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
         return Response(MedicacionSerializer(medicacion).data)
 
     def delete(self, request, pk):
@@ -113,7 +130,7 @@ class RegistrarTomaView(APIView):
     never a new inline check.
     """
 
-    permission_classes = [IsAuthenticated, PuedeRegistrar]
+    permission_classes = [IsAuthenticated, PuedeRegistrar, PacienteActivo]
 
     def post(self, request, pk):
         horario = get_object_or_404(Horario, pk=pk)
@@ -143,7 +160,7 @@ class NotaListCreateView(APIView):
 
     def get_permissions(self):
         if self.request.method == "POST":
-            return [IsAuthenticated(), PuedeRegistrar()]
+            return [IsAuthenticated(), PuedeRegistrar(), PacienteActivo()]
         return [IsAuthenticated(), EsCuidadorDelPaciente()]
 
     def get(self, request, pk):
@@ -199,7 +216,7 @@ class CitaListCreateView(APIView):
 
     def get_permissions(self):
         if self.request.method == "POST":
-            return [IsAuthenticated(), EsCuidadorActivo()]
+            return [IsAuthenticated(), EsCuidadorActivo(), PacienteActivo()]
         return [IsAuthenticated(), EsCuidadorDelPaciente()]
 
     def get(self, request, pk):

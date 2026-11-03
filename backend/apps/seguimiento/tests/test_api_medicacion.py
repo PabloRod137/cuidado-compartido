@@ -6,11 +6,13 @@ active cuidador (principal or secundario) or the patient themself. Also
 covers cross-patient isolation, consistent with every other API task in
 this project.
 """
+import datetime
+
 import pytest
 
 from apps.pacientes.models import RelacionCuidado
 from apps.pacientes.tests.factories import PacienteFactory, UserFactory
-from apps.seguimiento.models import Horario, Medicacion
+from apps.seguimiento.models import Horario, Medicacion, RegistroToma
 from apps.seguimiento.tests.factories import HorarioFactory, MedicacionFactory
 
 
@@ -132,6 +134,39 @@ def test_cuidador_of_other_patient_cannot_create_medicacion(api_client):
     assert not Medicacion.objects.filter(paciente=paciente_b).exists()
 
 
+@pytest.mark.django_db
+def test_cannot_create_medicacion_for_archived_patient(api_client):
+    """Review Focus (finding 6 of the final review): archiving a
+    patient (`Paciente.activo=False`) must actually block new writes,
+    not just be a flag nobody checks."""
+    paciente = PacienteFactory(activo=False)
+    principal = _make_principal(paciente)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.post(
+        f"/api/pacientes/{paciente.id}/medicacion/",
+        {"farmaco": "Metformina", "dosis": "500mg", "fecha_inicio": "2026-01-01"},
+        format="json",
+    )
+
+    assert resp.status_code in (400, 403)
+    assert not Medicacion.objects.filter(paciente=paciente).exists()
+
+
+@pytest.mark.django_db
+def test_can_still_list_medicacion_for_archived_patient(api_client):
+    """Read access to an archived patient's history is unaffected."""
+    paciente = PacienteFactory(activo=False)
+    principal = _make_principal(paciente)
+    MedicacionFactory(paciente=paciente)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.get(f"/api/pacientes/{paciente.id}/medicacion/")
+
+    assert resp.status_code == 200
+    assert len(resp.data) == 1
+
+
 # -- GET /api/pacientes/<id>/medicacion/ -------------------------------------
 
 
@@ -234,6 +269,56 @@ def test_principal_of_other_patient_cannot_update_medicacion(api_client):
     assert resp.status_code in (403, 404)
     medicacion_b.refresh_from_db()
     assert medicacion_b.farmaco == "Viejo"
+
+
+@pytest.mark.django_db
+def test_update_medicacion_rejects_removing_horario_with_history(api_client):
+    """Review Focus (finding 3 of the final review): replacing the
+    nested `horarios` list tries to delete every existing `Horario`
+    first -- deleting one that still has `RegistroToma` history raises
+    `ProtectedError`. This must come back as a clean 409, not a 500, and
+    -- since it happens in the same request as the `dosis` change --
+    that `dosis` change must NOT be partially committed."""
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    medicacion = MedicacionFactory(paciente=paciente, dosis="Vieja dosis")
+    horario_con_historial = HorarioFactory(medicacion=medicacion)
+    RegistroToma.objects.create(
+        horario=horario_con_historial,
+        fecha=datetime.date.today(),
+        registrado_por=principal,
+    )
+    api_client.force_authenticate(principal)
+
+    resp = api_client.patch(
+        f"/api/medicacion/{medicacion.id}/",
+        {"dosis": "Nueva dosis", "horarios": []},
+        format="json",
+    )
+
+    assert resp.status_code == 409
+    medicacion.refresh_from_db()
+    assert medicacion.dosis == "Vieja dosis"
+    assert Horario.objects.filter(pk=horario_con_historial.id).exists()
+
+
+@pytest.mark.django_db
+def test_update_medicacion_without_touching_horarios_still_works(api_client):
+    """Sanity check alongside the transaction fix above: a plain field
+    update with no `horarios` key must still succeed normally."""
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    medicacion = MedicacionFactory(paciente=paciente, dosis="Vieja dosis")
+    HorarioFactory(medicacion=medicacion)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.patch(
+        f"/api/medicacion/{medicacion.id}/", {"dosis": "Nueva dosis"}, format="json"
+    )
+
+    assert resp.status_code == 200
+    medicacion.refresh_from_db()
+    assert medicacion.dosis == "Nueva dosis"
 
 
 # -- DELETE /api/medicacion/<id>/ --------------------------------------------

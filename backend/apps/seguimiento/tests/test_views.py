@@ -16,7 +16,7 @@ from django.urls import reverse
 
 from apps.pacientes.models import RelacionCuidado
 from apps.pacientes.tests.factories import PacienteFactory, UserFactory
-from apps.seguimiento.models import Cita, Horario, Medicacion, Nota
+from apps.seguimiento.models import Cita, Horario, Medicacion, Nota, RegistroToma
 from apps.seguimiento.tests.factories import CitaFactory, MedicacionFactory, NotaFactory
 
 
@@ -61,6 +61,34 @@ def test_secundario_gets_403_on_medicacion_crear_form(client):
     resp = client.get(reverse("seguimiento:medicacion_crear", args=[paciente.id]))
 
     assert resp.status_code == 403
+
+
+@pytest.mark.django_db
+def test_cannot_create_medicacion_via_form_for_archived_patient(client):
+    """Review Focus (finding 6 of the final review): archiving a
+    patient (`Paciente.activo=False`) must actually block new writes on
+    the template surface too."""
+    paciente = PacienteFactory(activo=False)
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.post(
+        reverse("seguimiento:medicacion_crear", args=[paciente.id]),
+        {
+            "farmaco": "Metformina",
+            "dosis": "500mg",
+            "fecha_inicio": "2026-01-01",
+            "fecha_fin": "",
+            "activa": "on",
+            "horarios-TOTAL_FORMS": "0",
+            "horarios-INITIAL_FORMS": "0",
+            "horarios-MIN_NUM_FORMS": "0",
+            "horarios-MAX_NUM_FORMS": "1000",
+        },
+    )
+
+    assert resp.status_code == 403
+    assert not Medicacion.objects.filter(paciente=paciente).exists()
 
 
 @pytest.mark.django_db
@@ -143,6 +171,47 @@ def test_secundario_gets_403_on_medicacion_editar_form(client):
     assert resp.status_code == 403
 
 
+@pytest.mark.django_db
+def test_medicacion_editar_rejects_removing_horario_with_history(client):
+    """Review Focus (finding 3 of the final review): submitting the
+    horario formset with an existing horario marked for deletion, when
+    that horario still has `RegistroToma` history, must come back as a
+    clean form error (not a 500) -- and the `dosis` change submitted in
+    the same POST must NOT be partially committed."""
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    medicacion = MedicacionFactory(paciente=paciente, dosis="Vieja dosis")
+    horario = Horario.objects.create(medicacion=medicacion, hora=datetime.time(8, 0))
+    RegistroToma.objects.create(
+        horario=horario, fecha=datetime.date.today(), registrado_por=principal
+    )
+    client.force_login(principal)
+
+    resp = client.post(
+        reverse("seguimiento:medicacion_editar", args=[medicacion.id]),
+        {
+            "farmaco": medicacion.farmaco,
+            "dosis": "Nueva dosis",
+            "fecha_inicio": medicacion.fecha_inicio,
+            "fecha_fin": "",
+            "activa": "on",
+            "horarios-TOTAL_FORMS": "1",
+            "horarios-INITIAL_FORMS": "1",
+            "horarios-MIN_NUM_FORMS": "0",
+            "horarios-MAX_NUM_FORMS": "1000",
+            "horarios-0-id": horario.id,
+            "horarios-0-hora": "08:00",
+            "horarios-0-DELETE": "on",
+        },
+    )
+
+    # Re-rendered with a form error, not a redirect and not a 500.
+    assert resp.status_code == 200
+    medicacion.refresh_from_db()
+    assert medicacion.dosis == "Vieja dosis"
+    assert Horario.objects.filter(pk=horario.id).exists()
+
+
 # -- POST /medicacion/<id>/eliminar/ (principal only) ------------------------
 
 
@@ -220,6 +289,21 @@ def test_patient_without_autonomia_cannot_access_nota_form(client):
 
 
 @pytest.mark.django_db
+def test_cannot_create_nota_via_form_for_archived_patient(client):
+    paciente = PacienteFactory(activo=False)
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.post(
+        reverse("seguimiento:nota_crear", args=[paciente.id]),
+        {"texto": "Nota sobre paciente archivado"},
+    )
+
+    assert resp.status_code == 403
+    assert not Nota.objects.filter(paciente=paciente).exists()
+
+
+@pytest.mark.django_db
 def test_autonomous_patient_can_create_own_nota_via_form(client):
     paciente = PacienteFactory(puede_autogestionarse=True)
     client.force_login(paciente.usuario)
@@ -283,6 +367,21 @@ def test_cita_crear_requires_login_redirects_anonymous(client):
     paciente = PacienteFactory()
     resp = client.get(reverse("seguimiento:cita_crear", args=[paciente.id]))
     assert resp.status_code == 302
+
+
+@pytest.mark.django_db
+def test_cannot_create_cita_via_form_for_archived_patient(client):
+    paciente = PacienteFactory(activo=False)
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.post(
+        reverse("seguimiento:cita_crear", args=[paciente.id]),
+        {"motivo": "Revision", "fecha_hora": "2026-12-01T10:00"},
+    )
+
+    assert resp.status_code == 403
+    assert not Cita.objects.filter(paciente=paciente).exists()
 
 
 @pytest.mark.django_db
@@ -430,6 +529,21 @@ def test_secundario_can_view_listas_but_not_medicacion_edit_links(client):
     secundario = _make_secundario(paciente)
     MedicacionFactory(paciente=paciente, farmaco="Metformina")
     client.force_login(secundario)
+
+    resp = client.get(reverse("seguimiento:listas", args=[paciente.id]))
+
+    assert resp.status_code == 200
+    assert b"Metformina" in resp.content
+
+
+@pytest.mark.django_db
+def test_can_still_view_listas_for_archived_patient(client):
+    """Read access to an archived patient's history is unaffected --
+    only new writes are blocked."""
+    paciente = PacienteFactory(activo=False)
+    principal = _make_principal(paciente)
+    MedicacionFactory(paciente=paciente, farmaco="Metformina")
+    client.force_login(principal)
 
     resp = client.get(reverse("seguimiento:listas", args=[paciente.id]))
 

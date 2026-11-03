@@ -18,6 +18,7 @@ Per spec §5's permission matrix (mirrored exactly from `views_api.py`):
 """
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.db import transaction
 from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -125,6 +126,25 @@ class EsCuidadorDelPacienteMixin(BaseAccesoPacienteMixin):
         return es_cuidador(user, paciente) or paciente.usuario_id == user.id
 
 
+class RequierePacienteActivoMixin:
+    """Mixin for CREATE views only: additionally requires the patient to
+    not be archived (`Paciente.activo=False`), on top of whatever role
+    check the other permission mixin already enforces.
+
+    Must come BEFORE the role mixin in the class's base list so that
+    `self.tiene_permiso` resolves here first; `super().tiene_permiso(...)`
+    then calls through to the role mixin's own check via the normal MRO.
+    Mirrors the API's `PacienteActivo` permission class
+    (`apps.pacientes.api_permissions`), composed the same way, on the
+    same create-only endpoints -- never on update/delete or read views,
+    so archiving a patient never takes away read access to their
+    existing history.
+    """
+
+    def tiene_permiso(self, user, paciente):
+        return paciente.activo and super().tiene_permiso(user, paciente)
+
+
 # -- Medicación/horarios (principal only) ------------------------------------
 
 
@@ -157,9 +177,26 @@ class MedicacionFormMixin:
             return self.render_to_response(
                 self.get_context_data(form=form, horario_formset=horario_formset)
             )
-        self.object = form.save()
-        horario_formset.instance = self.object
-        horario_formset.save()
+        # Wrapped in a transaction: the formset's deletions (below, via
+        # `horario_formset.save()`) can raise `ProtectedError` for a
+        # `Horario` that still has `RegistroToma` history, AFTER
+        # `form.save()` has already written this medicación's other
+        # field changes (e.g. `dosis`). Without this, that partial write
+        # would commit even though the horario change failed.
+        try:
+            with transaction.atomic():
+                self.object = form.save()
+                horario_formset.instance = self.object
+                horario_formset.save()
+        except ProtectedError:
+            messages.error(
+                self.request,
+                "No se puede actualizar: uno de los horarios tiene "
+                "registros de toma asociados.",
+            )
+            return self.render_to_response(
+                self.get_context_data(form=form, horario_formset=horario_formset)
+            )
         messages.success(self.request, f"Medicación {self.object.farmaco} guardada.")
         return redirect(reverse("seguimiento:listas", args=[self.get_paciente().pk]))
 
@@ -167,6 +204,7 @@ class MedicacionFormMixin:
 class MedicacionCreateView(
     LoginRequiredMixin,
     PacienteEnPkMixin,
+    RequierePacienteActivoMixin,
     EsPrincipalMixin,
     MedicacionFormMixin,
     CreateView,
@@ -208,7 +246,11 @@ class MedicacionDeleteView(
 
 
 class NotaCreateView(
-    LoginRequiredMixin, PacienteEnPkMixin, PuedeRegistrarMixin, CreateView
+    LoginRequiredMixin,
+    PacienteEnPkMixin,
+    RequierePacienteActivoMixin,
+    PuedeRegistrarMixin,
+    CreateView,
 ):
     model = Nota
     form_class = NotaForm
@@ -231,7 +273,11 @@ class NotaCreateView(
 
 
 class CitaCreateView(
-    LoginRequiredMixin, PacienteEnPkMixin, EsCuidadorMixin, CreateView
+    LoginRequiredMixin,
+    PacienteEnPkMixin,
+    RequierePacienteActivoMixin,
+    EsCuidadorMixin,
+    CreateView,
 ):
     model = Cita
     form_class = CitaForm
