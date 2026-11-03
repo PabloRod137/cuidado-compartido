@@ -30,4 +30,14 @@ urlpatterns = [
         views_api.NotaEliminarView.as_view(),
         name="nota-eliminar",
     ),
+    path(
+        "pacientes/<int:pk>/citas/",
+        views_api.CitaListCreateView.as_view(),
+        name="cita-list-create",
+    ),
+    path(
+        "citas/<int:pk>/",
+        views_api.CitaDetailView.as_view(),
+        name="cita-detail",
+    ),
 ]

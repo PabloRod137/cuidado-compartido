@@ -6,7 +6,7 @@ These only shape request/response data. Permission checks live in
 """
 from rest_framework import serializers
 
-from apps.seguimiento.models import Horario, Medicacion, Nota, RegistroToma
+from apps.seguimiento.models import Cita, Horario, Medicacion, Nota, RegistroToma
 
 
 class HorarioSerializer(serializers.ModelSerializer):
@@ -97,3 +97,18 @@ class NotaSerializer(serializers.ModelSerializer):
         model = Nota
         fields = ["id", "paciente", "autor", "texto", "creado_en", "eliminada"]
         read_only_fields = ["id", "paciente", "autor", "creado_en", "eliminada"]
+
+
+class CitaSerializer(serializers.ModelSerializer):
+    """Read/write shape for `Cita`.
+
+    `paciente` is read-only here, same pattern as `MedicacionSerializer`
+    and `NotaSerializer`: the view resolves it from the URL
+    (`/api/pacientes/<id>/citas/`) and passes it into `save()`, never
+    trusted from client input.
+    """
+
+    class Meta:
+        model = Cita
+        fields = ["id", "paciente", "motivo", "fecha_hora", "lugar", "acompana"]
+        read_only_fields = ["id", "paciente"]

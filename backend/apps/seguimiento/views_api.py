@@ -8,6 +8,11 @@ Object-level permission checks always go through the existing
 Per spec §5's permission matrix ("CRUD medicación/horarios"): create,
 update and delete are principal-only; GET (list/detail) is open to any
 active cuidador (principal or secundario) or the patient themself.
+
+`Cita`'s matrix differs (see `CitaListCreateView`/`CitaDetailView`):
+create/update/delete are open to any active cuidador, principal or
+secundario, via the `EsCuidadorActivo` permission class; the patient is
+restricted to GET.
 """
 from django.core.exceptions import ValidationError
 from django.db.models import ProtectedError
@@ -18,14 +23,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.pacientes.api_permissions import (
+    EsCuidadorActivo,
     EsCuidadorDelPaciente,
     EsCuidadorPrincipal,
     PuedeRegistrar,
 )
 from apps.pacientes.models import Paciente
 from apps.seguimiento import services
-from apps.seguimiento.models import Horario, Medicacion, Nota
+from apps.seguimiento.models import Cita, Horario, Medicacion, Nota
 from apps.seguimiento.serializers import (
+    CitaSerializer,
     MedicacionSerializer,
     NotaSerializer,
     RegistroTomaSerializer,
@@ -177,3 +184,59 @@ class NotaEliminarView(APIView):
         nota.eliminada = True
         nota.save(update_fields=["eliminada"])
         return Response(NotaSerializer(nota).data)
+
+
+class CitaListCreateView(APIView):
+    """GET/POST /api/pacientes/<id>/citas/
+
+    Per spec §5's permission matrix ("CRUD citas"): unlike medicación,
+    both principal and secundario cuidadores may create/edit/delete --
+    only the patient themself is read-only. POST uses `EsCuidadorActivo`
+    (any active cuidador, never the patient), not `EsCuidadorDelPaciente`
+    (which would also allow the patient) or `EsCuidadorPrincipal` (which
+    would wrongly exclude secundario).
+    """
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [IsAuthenticated(), EsCuidadorActivo()]
+        return [IsAuthenticated(), EsCuidadorDelPaciente()]
+
+    def get(self, request, pk):
+        paciente = get_object_or_404(Paciente, pk=pk)
+        self.check_object_permissions(request, paciente)
+
+        citas = Cita.objects.filter(paciente=paciente)
+        return Response(CitaSerializer(citas, many=True).data)
+
+    def post(self, request, pk):
+        paciente = get_object_or_404(Paciente, pk=pk)
+        self.check_object_permissions(request, paciente)
+
+        serializer = CitaSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        cita = serializer.save(paciente=paciente)
+        return Response(CitaSerializer(cita).data, status=status.HTTP_201_CREATED)
+
+
+class CitaDetailView(APIView):
+    """PATCH/DELETE /api/citas/<id>/ -- any active cuidador (principal or
+    secundario), never the patient themself."""
+
+    permission_classes = [IsAuthenticated, EsCuidadorActivo]
+
+    def patch(self, request, pk):
+        cita = get_object_or_404(Cita, pk=pk)
+        self.check_object_permissions(request, cita.paciente)
+
+        serializer = CitaSerializer(cita, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(CitaSerializer(cita).data)
+
+    def delete(self, request, pk):
+        cita = get_object_or_404(Cita, pk=pk)
+        self.check_object_permissions(request, cita.paciente)
+
+        cita.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
