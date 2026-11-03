@@ -8,4 +8,5 @@ urlpatterns = [
     # task wires it in -- do not collapse these into one include.
     path("api/", include("apps.pacientes.urls_api")),
     path("api/", include("apps.seguimiento.urls_api")),
+    path("api/", include("apps.panel.urls_api")),
 ]

@@ -38,8 +38,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "apps.pacientes",
     "apps.seguimiento",
-    # Placeholders: added when their tasks scaffold the apps themselves.
-    # "apps.panel",
+    "apps.panel",
 ]
 
 MIDDLEWARE = [
