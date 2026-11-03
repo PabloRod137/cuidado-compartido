@@ -24,9 +24,6 @@ export default function Panel({ pacienteId }) {
 
   useEffect(() => {
     let cancelled = false;
-    setPanel(null);
-    setLoadError(null);
-    setTomaErrors({});
 
     getPanel(pacienteId)
       .then((data) => {
