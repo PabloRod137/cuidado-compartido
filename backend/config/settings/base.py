@@ -37,8 +37,8 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "apps.pacientes",
+    "apps.seguimiento",
     # Placeholders: added when their tasks scaffold the apps themselves.
-    # "apps.seguimiento",
     # "apps.panel",
 ]
 

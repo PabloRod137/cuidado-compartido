@@ -1,0 +1,31 @@
+"""Test factories for apps.seguimiento.
+
+Reuses ``PacienteFactory`` from apps.pacientes for the patient FK rather
+than duplicating it.
+"""
+import datetime
+
+import factory
+
+from apps.pacientes.tests.factories import PacienteFactory
+from apps.seguimiento.models import Horario, Medicacion
+
+
+class MedicacionFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = Medicacion
+
+    paciente = factory.SubFactory(PacienteFactory)
+    farmaco = factory.Sequence(lambda n: f"Farmaco {n}")
+    dosis = "1 comprimido"
+    fecha_inicio = datetime.date(2026, 1, 1)
+    fecha_fin = datetime.date(2026, 12, 31)
+    activa = True
+
+
+class HorarioFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = Horario
+
+    medicacion = factory.SubFactory(MedicacionFactory)
+    hora = datetime.time(8, 0)
