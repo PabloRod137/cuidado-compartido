@@ -9,3 +9,11 @@ def test_debug_is_false_by_default_in_prod_settings():
     # imported directly, not via DJANGO_SETTINGS_MODULE, to check the raw default
     from config.settings import prod
     assert prod.DEBUG is False
+
+
+def test_prod_settings_enforce_https():
+    # imported directly, not via DJANGO_SETTINGS_MODULE, to check the raw values
+    from config.settings import prod
+    assert prod.SECURE_SSL_REDIRECT is True
+    assert prod.SESSION_COOKIE_SECURE is True
+    assert prod.CSRF_COOKIE_SECURE is True
