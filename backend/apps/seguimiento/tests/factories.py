@@ -6,9 +6,10 @@ than duplicating it.
 import datetime
 
 import factory
+from django.utils import timezone
 
 from apps.pacientes.tests.factories import PacienteFactory, UserFactory
-from apps.seguimiento.models import Horario, Medicacion, Nota
+from apps.seguimiento.models import Cita, Horario, Medicacion, Nota
 
 
 class MedicacionFactory(factory.django.DjangoModelFactory):
@@ -39,3 +40,14 @@ class NotaFactory(factory.django.DjangoModelFactory):
     autor = factory.SubFactory(UserFactory)
     texto = factory.Sequence(lambda n: f"Nota {n}")
     eliminada = False
+
+
+class CitaFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = Cita
+
+    paciente = factory.SubFactory(PacienteFactory)
+    motivo = factory.Sequence(lambda n: f"Cita {n}")
+    fecha_hora = factory.LazyFunction(timezone.now)
+    lugar = "Centro de salud"
+    acompana = ""

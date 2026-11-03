@@ -92,3 +92,27 @@ class Nota(models.Model):
 
     def __str__(self):
         return f"Nota de {self.paciente} ({self.creado_en:%Y-%m-%d})"
+
+
+class Cita(models.Model):
+    """A scheduled appointment for a patient.
+
+    ``acompana`` is free text naming who will take the patient (it is not a
+    FK to a user).
+    """
+
+    paciente = models.ForeignKey(
+        Paciente,
+        on_delete=models.PROTECT,
+        related_name="citas",
+    )
+    motivo = models.CharField(max_length=200)
+    fecha_hora = models.DateTimeField()
+    lugar = models.CharField(max_length=200, blank=True)
+    acompana = models.CharField(max_length=150, blank=True)
+
+    class Meta:
+        ordering = ["fecha_hora"]
+
+    def __str__(self):
+        return f"{self.motivo} ({self.fecha_hora:%Y-%m-%d %H:%M})"
