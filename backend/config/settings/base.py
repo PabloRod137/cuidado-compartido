@@ -36,8 +36,8 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "apps.pacientes",
     # Placeholders: added when their tasks scaffold the apps themselves.
-    # "apps.pacientes",
     # "apps.seguimiento",
     # "apps.panel",
 ]
