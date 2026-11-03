@@ -130,6 +130,12 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# The React panel app (Task 19) builds into frontend/dist, a sibling of
+# backend/ at the repo root -- BASE_DIR.parent. `npm run build` must run
+# before `collectstatic` picks this up; this directory does not exist on
+# a fresh checkout until that build has run.
+STATICFILES_DIRS = [BASE_DIR.parent / "frontend" / "dist"]
+
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",

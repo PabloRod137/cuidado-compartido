@@ -26,6 +26,7 @@ from django.views.generic import TemplateView
 
 from apps.pacientes.models import Paciente
 from apps.pacientes.permissions import es_cuidador
+from apps.panel.vite_assets import get_vite_assets
 from apps.seguimiento import services
 from apps.seguimiento.models import Nota
 
@@ -73,4 +74,29 @@ class InformeView(
         context["notas"] = Nota.objects.filter(
             paciente=paciente, eliminada=False, creado_en__gte=desde
         ).order_by("-creado_en")
+        return context
+
+
+class PanelAppView(
+    LoginRequiredMixin, PacienteEnPkMixin, EsCuidadorDelPacienteMixin, TemplateView
+):
+    """GET /pacientes/<id>/panel/
+
+    Mounts the React "panel del dia" bundle (Task 19/20) -- a thin HTML
+    shell loading the Vite build's hashed JS/CSS entrypoints
+    (`get_vite_assets`). The bundle itself fetches data client-side from
+    `GET /api/pacientes/<id>/panel/` (`views_api.PanelDiaView`), so this
+    view's own job is just resolving `paciente` for the permission check
+    and passing the current entrypoint filenames to the template. Access
+    matches `InformeView`'s: any active cuidador, or the patient
+    themself.
+    """
+
+    template_name = "panel/index.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        paciente = self.get_paciente()
+        context["paciente"] = paciente
+        context["vite"] = get_vite_assets()
         return context

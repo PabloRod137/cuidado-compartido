@@ -1,0 +1,24 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Panel del dia</title>
+    {% for href in vite.css %}
+      <link rel="stylesheet" href="{% static href %}" />
+    {% endfor %}
+  </head>
+  <body>
+    <!--
+      Mount point for the React panel bundle (frontend/src/main.jsx).
+      data-paciente-id lets the bundle know which paciente's panel to
+      fetch from GET /api/pacientes/<id>/panel/ -- the React side of
+      that wiring is built in a later task; this view's own job is just
+      resolving `paciente` for the permission check and the entrypoint
+      filenames below.
+    -->
+    <div id="panel-root" data-paciente-id="{{ paciente.pk }}"></div>
+    <script type="module" src="{% static vite.js %}"></script>
+  </body>
+</html>

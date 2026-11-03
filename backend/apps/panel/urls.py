@@ -16,4 +16,9 @@ urlpatterns = [
         views.InformeView.as_view(),
         name="informe",
     ),
+    path(
+        "pacientes/<int:pk>/panel/",
+        views.PanelAppView.as_view(),
+        name="panel-app",
+    ),
 ]
