@@ -6,3 +6,7 @@ __pycache__/
 # Local virtual environment (not required by the task brief, but it must
 # never be committed since it is created locally per machine).
 .venv/
+
+# Local SQLite dev database (DATABASE_URL in .env points here; production
+# uses PostgreSQL per spec — this file is a per-machine dev artifact only).
+db.sqlite3
