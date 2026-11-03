@@ -6,7 +6,7 @@ These only shape request/response data. Permission checks live in
 """
 from rest_framework import serializers
 
-from apps.seguimiento.models import Horario, Medicacion
+from apps.seguimiento.models import Horario, Medicacion, RegistroToma
 
 
 class HorarioSerializer(serializers.ModelSerializer):
@@ -66,3 +66,15 @@ class MedicacionSerializer(serializers.ModelSerializer):
             for horario_data in horarios_data:
                 Horario.objects.create(medicacion=instance, **horario_data)
         return instance
+
+
+class RegistroTomaSerializer(serializers.ModelSerializer):
+    """Read-only response shape for a `RegistroToma` created by
+    `POST /api/horarios/<id>/registrar/`. The request body takes no
+    fields -- `horario`, `fecha` and `registrado_por` are all derived
+    server-side by the view (see `views_api.RegistrarTomaView`)."""
+
+    class Meta:
+        model = RegistroToma
+        fields = ["id", "horario", "fecha", "tomada", "fecha_hora_registro", "registrado_por"]
+        read_only_fields = fields

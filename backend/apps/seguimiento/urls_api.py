@@ -15,4 +15,9 @@ urlpatterns = [
         views_api.MedicacionDetailView.as_view(),
         name="medicacion-detail",
     ),
+    path(
+        "horarios/<int:pk>/registrar/",
+        views_api.RegistrarTomaView.as_view(),
+        name="horario-registrar-toma",
+    ),
 ]

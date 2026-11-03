@@ -9,6 +9,7 @@ Per spec §5's permission matrix ("CRUD medicación/horarios"): create,
 update and delete are principal-only; GET (list/detail) is open to any
 active cuidador (principal or secundario) or the patient themself.
 """
+from django.core.exceptions import ValidationError
 from django.db.models import ProtectedError
 from rest_framework import status
 from rest_framework.generics import get_object_or_404
@@ -16,10 +17,15 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.pacientes.api_permissions import EsCuidadorDelPaciente, EsCuidadorPrincipal
+from apps.pacientes.api_permissions import (
+    EsCuidadorDelPaciente,
+    EsCuidadorPrincipal,
+    PuedeRegistrar,
+)
 from apps.pacientes.models import Paciente
-from apps.seguimiento.models import Medicacion
-from apps.seguimiento.serializers import MedicacionSerializer
+from apps.seguimiento import services
+from apps.seguimiento.models import Horario, Medicacion
+from apps.seguimiento.serializers import MedicacionSerializer, RegistroTomaSerializer
 
 
 class MedicacionListCreateView(APIView):
@@ -83,3 +89,32 @@ class MedicacionDetailView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class RegistrarTomaView(APIView):
+    """POST /api/horarios/<id>/registrar/
+
+    Records that `horario`'s dose was taken today by the requesting
+    user. Allowed for any active cuidador of the patient, or the
+    patient themself when `puede_autogestionarse` -- the exact
+    `PuedeRegistrar` contract (Task 8), checked here against the
+    `Paciente` resolved from the `Horario` (`horario.medicacion.paciente`),
+    never a new inline check.
+    """
+
+    permission_classes = [IsAuthenticated, PuedeRegistrar]
+
+    def post(self, request, pk):
+        horario = get_object_or_404(Horario, pk=pk)
+        paciente = horario.medicacion.paciente
+        self.check_object_permissions(request, paciente)
+
+        try:
+            registro = services.registrar_toma(horario, request.user)
+        except ValidationError as exc:
+            return Response(
+                {"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST
+            )
+        return Response(
+            RegistroTomaSerializer(registro).data, status=status.HTTP_201_CREATED
+        )
