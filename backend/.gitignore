@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+/staticfiles/
+
+# Local virtual environment (not required by the task brief, but it must
+# never be committed since it is created locally per machine).
+.venv/

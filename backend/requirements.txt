@@ -1,0 +1,6 @@
+django==6.1.2
+djangorestframework==3.18.3
+psycopg[binary]==3.3.7
+argon2-cffi==25.1.0
+django-environ==0.14.0
+whitenoise==6.12.0
