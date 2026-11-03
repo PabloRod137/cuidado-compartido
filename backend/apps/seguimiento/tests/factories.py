@@ -7,8 +7,8 @@ import datetime
 
 import factory
 
-from apps.pacientes.tests.factories import PacienteFactory
-from apps.seguimiento.models import Horario, Medicacion
+from apps.pacientes.tests.factories import PacienteFactory, UserFactory
+from apps.seguimiento.models import Horario, Medicacion, Nota
 
 
 class MedicacionFactory(factory.django.DjangoModelFactory):
@@ -29,3 +29,13 @@ class HorarioFactory(factory.django.DjangoModelFactory):
 
     medicacion = factory.SubFactory(MedicacionFactory)
     hora = datetime.time(8, 0)
+
+
+class NotaFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = Nota
+
+    paciente = factory.SubFactory(PacienteFactory)
+    autor = factory.SubFactory(UserFactory)
+    texto = factory.Sequence(lambda n: f"Nota {n}")
+    eliminada = False

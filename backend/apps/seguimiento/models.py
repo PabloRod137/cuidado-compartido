@@ -65,3 +65,30 @@ class RegistroToma(models.Model):
 
     def __str__(self):
         return f"{self.horario} - {self.fecha}"
+
+
+class Nota(models.Model):
+    """A free-text note about a patient, written by an author.
+
+    Intentionally immutable: there is no ``editado_en`` field and no update
+    path. ``texto`` is set once at creation. The only mutable field is
+    ``eliminada``, a soft-delete flag, which is meant to be changed through a
+    dedicated action rather than a general update.
+    """
+
+    paciente = models.ForeignKey(
+        Paciente,
+        on_delete=models.PROTECT,
+        related_name="notas",
+    )
+    autor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="notas",
+    )
+    texto = models.TextField()
+    creado_en = models.DateTimeField(auto_now_add=True)
+    eliminada = models.BooleanField(default=False)
+
+    def __str__(self):
+        return f"Nota de {self.paciente} ({self.creado_en:%Y-%m-%d})"
