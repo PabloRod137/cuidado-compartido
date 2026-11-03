@@ -4,7 +4,7 @@ Every permission check in this project must go through `RelacionCuidado`
 (never only the UI) — see the plan's Global Constraints. These functions
 are the single source of truth for "can this user act on this patient".
 """
-from apps.pacientes.models import RelacionCuidado
+from apps.pacientes.models import LogAuditoria, RelacionCuidado
 
 
 def relacion_activa(user, paciente):
@@ -35,3 +35,12 @@ def puede_registrar(user, paciente):
         return True
     es_el_propio_paciente = paciente.usuario_id == user.id
     return es_el_propio_paciente and paciente.puede_autogestionarse
+
+
+def registrar_auditoria(actor, paciente, accion, detalle=""):
+    """Append a LogAuditoria row recording that `actor` performed `accion`
+    on `paciente`. Call this for every sensitive action; no other code should
+    create LogAuditoria rows directly."""
+    return LogAuditoria.objects.create(
+        actor=actor, paciente=paciente, accion=accion, detalle=detalle
+    )
