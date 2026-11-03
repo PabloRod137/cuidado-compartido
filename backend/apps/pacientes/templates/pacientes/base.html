@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>{% block title %}Cuidado Compartido{% endblock %}</title>
+    <style>
+        body { font-family: sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; color: #222; }
+        nav { margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #ddd; }
+        nav a { margin-right: 1rem; }
+        nav button { background: none; border: none; color: #0645ad; text-decoration: underline; cursor: pointer; padding: 0; font: inherit; }
+        .errorlist { color: #b00020; list-style: none; padding: 0; }
+        .messages { list-style: none; padding: 0; }
+        .messages li { padding: .5rem .75rem; background: #e6f4ea; margin-bottom: .5rem; border-radius: 4px; }
+        table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+        th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; }
+        form p { margin: .75rem 0; }
+    </style>
+</head>
+<body>
+    <nav>
+        {% if user.is_authenticated %}
+            Conectado como {{ user.username }}
+            &mdash; <a href="{% url 'pacientes:paciente-create' %}">Nuevo paciente</a>
+            <form action="{% url 'logout' %}" method="post" style="display:inline">
+                {% csrf_token %}
+                <button type="submit">Cerrar sesión</button>
+            </form>
+        {% else %}
+            <a href="{% url 'login' %}">Iniciar sesión</a>
+        {% endif %}
+    </nav>
+
+    {% if messages %}
+        <ul class="messages">
+            {% for message in messages %}
+                <li>{{ message }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,14 @@
+{% extends "pacientes/base.html" %}
+
+{% block title %}Registrar paciente{% endblock %}
+
+{% block content %}
+    <h1>Registrar paciente</h1>
+    <p>Se creará una cuenta propia para el paciente, independiente de la tuya.</p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.non_field_errors }}
+        {{ form.as_p }}
+        <button type="submit">Crear paciente</button>
+    </form>
+{% endblock %}

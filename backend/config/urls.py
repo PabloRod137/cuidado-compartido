@@ -1,5 +1,6 @@
 """URL configuration for the Cuidado Compartido project."""
 from django.contrib import admin
+from django.contrib.auth import views as auth_views
 from django.urls import include, path
 
 urlpatterns = [
@@ -9,4 +10,15 @@ urlpatterns = [
     path("api/", include("apps.pacientes.urls_api")),
     path("api/", include("apps.seguimiento.urls_api")),
     path("api/", include("apps.panel.urls_api")),
+    # Server-rendered templates ("formularios validados") -- a SEPARATE
+    # surface from the /api/ DRF endpoints above and from the React
+    # panel. Django's built-in LoginView/LogoutView use our own
+    # pacientes/login.html rather than the registration/ defaults.
+    path(
+        "accounts/login/",
+        auth_views.LoginView.as_view(template_name="pacientes/login.html"),
+        name="login",
+    ),
+    path("accounts/logout/", auth_views.LogoutView.as_view(next_page="login"), name="logout"),
+    path("pacientes/", include("apps.pacientes.urls")),
 ]

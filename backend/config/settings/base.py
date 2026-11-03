@@ -158,3 +158,10 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ],
 }
+
+
+# Auth -- server-rendered templates (Task 16). LOGIN_URL is Django's
+# default ("/accounts/login/"), matched by the explicit path in
+# config.urls; LOGIN_REDIRECT_URL points at a page that actually
+# exists instead of the Django default ("/accounts/profile/").
+LOGIN_REDIRECT_URL = "/pacientes/nuevo/"
