@@ -20,7 +20,10 @@ class MedicacionFactory(factory.django.DjangoModelFactory):
     farmaco = factory.Sequence(lambda n: f"Farmaco {n}")
     dosis = "1 comprimido"
     fecha_inicio = datetime.date(2026, 1, 1)
-    fecha_fin = datetime.date(2026, 12, 31)
+    # Indefinida by default -- matches the model's "no end date" meaning.
+    # A fixed future date here would make the suite start failing once
+    # the calendar passes it (see the final-review fix wave, finding 5).
+    fecha_fin = None
     activa = True
 
 

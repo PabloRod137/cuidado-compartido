@@ -104,6 +104,53 @@ def test_adherencia_ultimo_mes_is_zero_when_nothing_expected():
 
 
 @pytest.mark.django_db
+def test_adherencia_not_over_100_when_other_medicacion_deactivated():
+    """Review Focus (finding 4): the old implementation counted
+    "esperadas" from only CURRENTLY active horarios but "tomadas" from
+    `RegistroToma` rows across ALL horarios, including ones for a
+    medication that has since been deactivated. Two medications,
+    perfectly taken every day of the window; deactivating one of them
+    must not push the percentage over 100%."""
+    today = timezone.localdate()
+    horario_a = HorarioFactory(medicacion__fecha_inicio=today - timedelta(days=30))
+    paciente = horario_a.medicacion.paciente
+    horario_b = HorarioFactory(
+        medicacion__paciente=paciente,
+        medicacion__fecha_inicio=today - timedelta(days=30),
+    )
+    for i in range(7):
+        dia = today - timedelta(days=i)
+        RegistroToma.objects.create(horario=horario_a, fecha=dia, registrado_por=UserFactory())
+        RegistroToma.objects.create(horario=horario_b, fecha=dia, registrado_por=UserFactory())
+
+    horario_b.medicacion.activa = False
+    horario_b.medicacion.save(update_fields=["activa"])
+
+    resultado = adherencia_ultimos_7_dias(paciente)
+    assert resultado <= 100.0
+    assert resultado == 100.0
+
+
+@pytest.mark.django_db
+def test_adherencia_counts_only_days_medicacion_was_actually_active():
+    """Review Focus (finding 4): a medication started partway through
+    the window must only count the days it was actually due. The old
+    implementation multiplied the currently-active horario count by the
+    FULL window length regardless of when the medication started,
+    undercounting adherence for one started mid-window."""
+    today = timezone.localdate()
+    horario = HorarioFactory(medicacion__fecha_inicio=today - timedelta(days=3))
+    paciente = horario.medicacion.paciente
+    # Due (and taken) on today, today-1, today-2, today-3 only -- 4 days,
+    # not the full 7-day window.
+    for i in range(4):
+        RegistroToma.objects.create(
+            horario=horario, fecha=today - timedelta(days=i), registrado_por=UserFactory()
+        )
+    assert adherencia_ultimos_7_dias(paciente) == 100.0
+
+
+@pytest.mark.django_db
 def test_registrar_toma_creates_registro_for_today_by_default():
     horario = HorarioFactory()
     usuario = UserFactory()
@@ -135,8 +182,8 @@ def test_registrar_toma_rejects_when_medicacion_vencida():
 
 @pytest.mark.django_db
 def test_registrar_toma_rejects_when_medicacion_inactiva():
-    # fecha_fin is in the future (factory default), so only the `activa`
-    # check can be responsible for rejecting this.
+    # fecha_fin is None (factory default -- indefinida), so only the
+    # `activa` check can be responsible for rejecting this.
     medicacion_inactiva = MedicacionFactory(activa=False)
     horario = HorarioFactory(medicacion=medicacion_inactiva)
     with pytest.raises(ValidationError):

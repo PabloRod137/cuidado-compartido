@@ -54,18 +54,39 @@ def tomas_pendientes_hoy(paciente):
 def _adherencia_en_periodo(paciente, dias):
     """Adherence percentage for `paciente` over the last `dias` days
     (today inclusive): `tomadas / esperadas * 100`, rounded to 1
-    decimal. `0.0` if nothing was expected (no active horarios)."""
+    decimal. `0.0` if nothing was expected (no active horarios).
+
+    "esperadas" and "tomadas" must be drawn from the same population of
+    horarios for each day, or the percentage can exceed 100% (e.g. when
+    a medication that was perfectly taken gets deactivated partway
+    through the window) or undercount a medication that only started
+    partway through the window. So this walks the window day by day:
+    for each day it finds the horarios that were actually active THAT
+    day (`_horarios_activos`) and only counts `RegistroToma` rows tied
+    to one of those same horarios towards "tomadas".
+
+    Note `Medicacion.activa` is a current flag, not a per-day one -- the
+    schema has no "deactivated on" date -- so a medication deactivated
+    partway through the window is treated as inactive for the whole
+    window. That's the closest reasonable interpretation available.
+    """
     today = timezone.localdate()
-    esperadas = _horarios_activos(paciente, today).count() * dias
+    desde = today - timedelta(days=dias - 1)
+
+    esperadas = 0
+    tomadas = 0
+    dia = desde
+    while dia <= today:
+        horario_ids = list(_horarios_activos(paciente, dia).values_list("id", flat=True))
+        esperadas += len(horario_ids)
+        if horario_ids:
+            tomadas += RegistroToma.objects.filter(
+                horario_id__in=horario_ids, fecha=dia, tomada=True
+            ).count()
+        dia += timedelta(days=1)
+
     if esperadas == 0:
         return 0.0
-    desde = today - timedelta(days=dias - 1)
-    tomadas = RegistroToma.objects.filter(
-        horario__medicacion__paciente=paciente,
-        fecha__gte=desde,
-        fecha__lte=today,
-        tomada=True,
-    ).count()
     return round(tomadas / esperadas * 100, 1)
 
 
