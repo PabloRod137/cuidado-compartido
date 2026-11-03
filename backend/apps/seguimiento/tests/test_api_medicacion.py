@@ -253,6 +253,21 @@ def test_principal_can_delete_medicacion(api_client):
 
 
 @pytest.mark.django_db
+def test_delete_medicacion_with_horarios_returns_conflict(api_client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    medicacion = MedicacionFactory(paciente=paciente)
+    horario = HorarioFactory(medicacion=medicacion)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.delete(f"/api/medicacion/{medicacion.id}/")
+
+    assert resp.status_code == 409
+    assert Medicacion.objects.filter(pk=medicacion.id).exists()
+    assert Horario.objects.filter(pk=horario.id).exists()
+
+
+@pytest.mark.django_db
 def test_secundario_cannot_delete_medicacion(api_client):
     paciente = PacienteFactory()
     secundario = _make_secundario(paciente)

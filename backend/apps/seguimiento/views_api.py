@@ -9,6 +9,7 @@ Per spec §5's permission matrix ("CRUD medicación/horarios"): create,
 update and delete are principal-only; GET (list/detail) is open to any
 active cuidador (principal or secundario) or the patient themself.
 """
+from django.db.models import ProtectedError
 from rest_framework import status
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
@@ -74,5 +75,11 @@ class MedicacionDetailView(APIView):
         medicacion = get_object_or_404(Medicacion, pk=pk)
         self.check_object_permissions(request, medicacion.paciente)
 
-        medicacion.delete()
+        try:
+            medicacion.delete()
+        except ProtectedError:
+            return Response(
+                {"detail": "No se puede eliminar: tiene horarios asociados."},
+                status=status.HTTP_409_CONFLICT,
+            )
         return Response(status=status.HTTP_204_NO_CONTENT)
