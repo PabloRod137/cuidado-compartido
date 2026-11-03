@@ -51,22 +51,35 @@ def tomas_pendientes_hoy(paciente):
     ]
 
 
-def adherencia_ultimos_7_dias(paciente):
-    """Adherence percentage for `paciente` over the last 7 days:
-    `tomadas / esperadas * 100`, rounded to 1 decimal. `0.0` if nothing
-    was expected (no active horarios)."""
+def _adherencia_en_periodo(paciente, dias):
+    """Adherence percentage for `paciente` over the last `dias` days
+    (today inclusive): `tomadas / esperadas * 100`, rounded to 1
+    decimal. `0.0` if nothing was expected (no active horarios)."""
     today = timezone.localdate()
-    esperadas = _horarios_activos(paciente, today).count() * 7
+    esperadas = _horarios_activos(paciente, today).count() * dias
     if esperadas == 0:
         return 0.0
-    hace_6_dias = today - timedelta(days=6)
+    desde = today - timedelta(days=dias - 1)
     tomadas = RegistroToma.objects.filter(
         horario__medicacion__paciente=paciente,
-        fecha__gte=hace_6_dias,
+        fecha__gte=desde,
         fecha__lte=today,
         tomada=True,
     ).count()
     return round(tomadas / esperadas * 100, 1)
+
+
+def adherencia_ultimos_7_dias(paciente):
+    """Adherence percentage for `paciente` over the last 7 days. See
+    `_adherencia_en_periodo`."""
+    return _adherencia_en_periodo(paciente, 7)
+
+
+def adherencia_ultimo_mes(paciente):
+    """Adherence percentage for `paciente` over the last 30 days. Same
+    computation as `adherencia_ultimos_7_dias`, just over a longer
+    window. See `_adherencia_en_periodo`."""
+    return _adherencia_en_periodo(paciente, 30)
 
 
 def registrar_toma(horario, usuario, fecha=None):

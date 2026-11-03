@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.pacientes.tests.factories import UserFactory
 from apps.seguimiento.models import RegistroToma
 from apps.seguimiento.services import (
+    adherencia_ultimo_mes,
     adherencia_ultimos_7_dias,
     registrar_toma,
     tomas_pendientes_hoy,
@@ -78,6 +79,28 @@ def test_adherencia_ultimos_7_dias_computes_percentage():
 def test_adherencia_ultimos_7_dias_is_zero_when_nothing_expected():
     paciente = MedicacionFactory(activa=False).paciente
     assert adherencia_ultimos_7_dias(paciente) == 0.0
+
+
+@pytest.mark.django_db
+def test_adherencia_ultimo_mes_computes_percentage():
+    # 1 horario diario, 30 días esperados, 20 registradas -> 66.7
+    today = timezone.localdate()
+    horario = HorarioFactory(
+        medicacion__fecha_inicio=today - timedelta(days=60)
+    )
+    for i in range(20):
+        RegistroToma.objects.create(
+            horario=horario,
+            fecha=today - timedelta(days=i),
+            registrado_por=UserFactory(),
+        )
+    assert adherencia_ultimo_mes(horario.medicacion.paciente) == 66.7
+
+
+@pytest.mark.django_db
+def test_adherencia_ultimo_mes_is_zero_when_nothing_expected():
+    paciente = MedicacionFactory(activa=False).paciente
+    assert adherencia_ultimo_mes(paciente) == 0.0
 
 
 @pytest.mark.django_db

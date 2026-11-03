@@ -1,0 +1,36 @@
+{% extends "pacientes/base.html" %}
+
+{% block title %}Informe de {{ paciente.nombre }}{% endblock %}
+
+{% block extra_head %}
+    <style>
+        /* On screen this still looks like the rest of the app; on
+           paper (or "Print to PDF") the nav bar and flash messages
+           disappear and the report gets its own print-friendly
+           margins. This is the entire "export" mechanism -- there is
+           no server-side PDF generation anywhere in this project. */
+        @media print {
+            nav, .messages { display: none; }
+            body { max-width: none; margin: 0; padding: 0; }
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+    <h1>Informe de {{ paciente.nombre }}</h1>
+    <p>Generado el {% now "d/m/Y H:i" %}.</p>
+
+    <h2>Adherencia al tratamiento (últimos 30 días)</h2>
+    <p class="adherencia-mensual">{{ adherencia_mensual }}%</p>
+
+    <h2>Notas (últimos 30 días)</h2>
+    {% if notas %}
+        <ul>
+            {% for nota in notas %}
+                <li>{{ nota.creado_en }} &mdash; {{ nota.autor.username }}: {{ nota.texto }}</li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>Sin notas en los últimos 30 días.</p>
+    {% endif %}
+{% endblock %}
