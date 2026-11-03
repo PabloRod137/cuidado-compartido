@@ -108,3 +108,13 @@ def test_registrar_toma_rejects_when_medicacion_vencida():
     horario = HorarioFactory(medicacion=medicacion_vencida)
     with pytest.raises(ValidationError):
         registrar_toma(horario, usuario=UserFactory())
+
+
+@pytest.mark.django_db
+def test_registrar_toma_rejects_when_medicacion_inactiva():
+    # fecha_fin is in the future (factory default), so only the `activa`
+    # check can be responsible for rejecting this.
+    medicacion_inactiva = MedicacionFactory(activa=False)
+    horario = HorarioFactory(medicacion=medicacion_inactiva)
+    with pytest.raises(ValidationError):
+        registrar_toma(horario, usuario=UserFactory())
