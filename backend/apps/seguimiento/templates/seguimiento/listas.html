@@ -7,7 +7,7 @@
 
     <h2>Medicación</h2>
     {% if puede_gestionar_medicacion %}
-        <p><a href="{% url 'seguimiento:medicacion_crear' paciente.pk %}">Nueva medicación</a></p>
+        <p><a class="btn" href="{% url 'seguimiento:medicacion_crear' paciente.pk %}">Nueva medicación</a></p>
     {% endif %}
     {% if medicaciones %}
         <table>
@@ -33,11 +33,13 @@
                         <td>{{ medicacion.activa|yesno:"Sí,No" }}</td>
                         {% if puede_gestionar_medicacion %}
                             <td>
-                                <a href="{% url 'seguimiento:medicacion_editar' medicacion.pk %}">Editar</a>
-                                <form action="{% url 'seguimiento:medicacion_eliminar' medicacion.pk %}" method="post" style="display:inline">
-                                    {% csrf_token %}
-                                    <button type="submit">Eliminar</button>
-                                </form>
+                                <div class="pill-group">
+                                    <a class="pill" href="{% url 'seguimiento:medicacion_editar' medicacion.pk %}">Editar</a>
+                                    <form action="{% url 'seguimiento:medicacion_eliminar' medicacion.pk %}" method="post" style="display:inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="pill pill-danger">Eliminar</button>
+                                    </form>
+                                </div>
                             </td>
                         {% endif %}
                     </tr>
@@ -50,7 +52,7 @@
 
     <h2>Notas</h2>
     {% if puede_registrar_nota %}
-        <p><a href="{% url 'seguimiento:nota_crear' paciente.pk %}">Nueva nota</a></p>
+        <p><a class="btn" href="{% url 'seguimiento:nota_crear' paciente.pk %}">Nueva nota</a></p>
     {% endif %}
     {% if notas %}
         <ul>
@@ -64,7 +66,7 @@
 
     <h2>Citas</h2>
     {% if puede_gestionar_citas %}
-        <p><a href="{% url 'seguimiento:cita_crear' paciente.pk %}">Nueva cita</a></p>
+        <p><a class="btn" href="{% url 'seguimiento:cita_crear' paciente.pk %}">Nueva cita</a></p>
     {% endif %}
     {% if citas %}
         <table>
@@ -86,11 +88,13 @@
                         <td>{{ cita.acompana }}</td>
                         {% if puede_gestionar_citas %}
                             <td>
-                                <a href="{% url 'seguimiento:cita_editar' cita.pk %}">Editar</a>
-                                <form action="{% url 'seguimiento:cita_eliminar' cita.pk %}" method="post" style="display:inline">
-                                    {% csrf_token %}
-                                    <button type="submit">Eliminar</button>
-                                </form>
+                                <div class="pill-group">
+                                    <a class="pill" href="{% url 'seguimiento:cita_editar' cita.pk %}">Editar</a>
+                                    <form action="{% url 'seguimiento:cita_eliminar' cita.pk %}" method="post" style="display:inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="pill pill-danger">Eliminar</button>
+                                    </form>
+                                </div>
                             </td>
                         {% endif %}
                     </tr>

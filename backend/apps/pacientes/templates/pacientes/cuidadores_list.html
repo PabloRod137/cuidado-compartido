@@ -22,7 +22,7 @@
                             {% if relacion.rol == "secundario" %}
                                 <form action="{% url 'pacientes:relacion-revocar' relacion.pk %}" method="post" style="display:inline">
                                     {% csrf_token %}
-                                    <button type="submit">Revocar</button>
+                                    <button type="submit" class="pill pill-danger">Revocar</button>
                                 </form>
                             {% endif %}
                         </td>
@@ -33,11 +33,9 @@
     {% else %}
         <p>Sin cuidadores activos.</p>
     {% endif %}
-    <p>
-        <a href="{% url 'pacientes:cuidador-create' paciente.pk %}">Invitar cuidador</a>
-        &middot;
-        <a href="{% url 'pacientes:autonomia' paciente.pk %}">Gestionar autonomía</a>
-        &middot;
-        <a href="{% url 'pacientes:auditoria' paciente.pk %}">Ver auditoría</a>
-    </p>
+    <div class="pill-group">
+        <a class="btn" href="{% url 'pacientes:cuidador-create' paciente.pk %}">Invitar cuidador</a>
+        <a class="pill" href="{% url 'pacientes:autonomia' paciente.pk %}">Gestionar autonomía</a>
+        <a class="pill" href="{% url 'pacientes:auditoria' paciente.pk %}">Ver auditoría</a>
+    </div>
 {% endblock %}

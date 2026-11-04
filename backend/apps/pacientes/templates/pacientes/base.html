@@ -47,15 +47,34 @@
             margin-bottom: 1.5rem;
             font-size: .9rem;
             color: var(--color-text-muted);
-            display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem;
+            display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
         }
-        nav.session a { color: var(--color-primary); text-decoration: none; font-weight: 600; }
-        nav.session a:hover { text-decoration: underline; }
-        nav.session button.link {
-            background: none; border: none; color: var(--color-primary);
-            text-decoration: none; font-weight: 600; cursor: pointer; padding: 0; font: inherit;
+
+        /* Pill: the default look for secondary/navigational links and actions
+           (nav items, "Editar", row-level links on list pages). */
+        .pill {
+            display: inline-flex; align-items: center; gap: 4px;
+            background: var(--color-primary-soft); color: var(--color-primary);
+            padding: 5px 12px; border-radius: 999px; text-decoration: none;
+            font-weight: 600; font-size: .85rem; border: none; cursor: pointer;
+            font-family: inherit; line-height: 1.3;
+            transition: background .15s ease, color .15s ease;
         }
-        nav.session button.link:hover { text-decoration: underline; }
+        .pill:hover { background: var(--color-primary); color: #fff; }
+        .pill-group { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+        /* Pill-danger: destructive actions (eliminar, revocar) -- same shape,
+           muted red so they read as "careful" rather than "main action". */
+        .pill-danger { background: var(--color-accent-soft); color: #a32d2d; }
+        .pill-danger:hover { background: #a32d2d; color: #fff; }
+
+        /* Btn: solid coral, for the one primary action on a page
+           (nueva medicación/nota/cita, registrar paciente, entrar...). */
+        a.btn, button.btn {
+            display: inline-block; background: var(--color-accent); color: var(--color-accent-soft);
+            border: none; border-radius: 8px; padding: .55rem 1.1rem; text-decoration: none;
+            font-weight: 600; cursor: pointer; font: inherit;
+        }
+        a.btn:hover, button.btn:hover { opacity: .92; }
         .card {
             background: var(--color-surface);
             border: 0.5px solid var(--color-border);
@@ -114,15 +133,15 @@
 
     <nav class="session">
         {% if user.is_authenticated %}
-            Conectado como {{ user.username }}
-            &middot; <a href="{% url 'pacientes:mis-pacientes' %}">Mis pacientes</a>
-            &middot; <a href="{% url 'pacientes:paciente-create' %}">Nuevo paciente</a>
+            <span>Conectado como {{ user.username }}</span>
+            <a class="pill" href="{% url 'pacientes:mis-pacientes' %}">Mis pacientes</a>
+            <a class="pill" href="{% url 'pacientes:paciente-create' %}">Nuevo paciente</a>
             <form action="{% url 'logout' %}" method="post" style="display:inline">
                 {% csrf_token %}
-                <button type="submit" class="link">Cerrar sesión</button>
+                <button type="submit" class="pill">Cerrar sesión</button>
             </form>
         {% else %}
-            <a href="{% url 'login' %}">Iniciar sesión</a>
+            <a class="pill" href="{% url 'login' %}">Iniciar sesión</a>
         {% endif %}
     </nav>
 

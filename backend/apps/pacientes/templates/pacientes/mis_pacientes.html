@@ -20,19 +20,16 @@
                             {% if not fila.paciente.activo %}(archivado){% endif %}
                         </td>
                         <td>
-                            <a href="{% url 'seguimiento:listas' fila.paciente.pk %}">Listas</a>
-                            &middot;
-                            <a href="{% url 'panel:informe' fila.paciente.pk %}">Informe</a>
-                            &middot;
-                            <a href="{% url 'panel:panel-app' fila.paciente.pk %}">Panel</a>
-                            {% if fila.es_principal %}
-                                &middot;
-                                <a href="{% url 'pacientes:cuidadores' fila.paciente.pk %}">Cuidadores</a>
-                                &middot;
-                                <a href="{% url 'pacientes:autonomia' fila.paciente.pk %}">Autonomía</a>
-                                &middot;
-                                <a href="{% url 'pacientes:auditoria' fila.paciente.pk %}">Auditoría</a>
-                            {% endif %}
+                            <div class="pill-group">
+                                <a class="pill" href="{% url 'seguimiento:listas' fila.paciente.pk %}">Listas</a>
+                                <a class="pill" href="{% url 'panel:informe' fila.paciente.pk %}">Informe</a>
+                                <a class="pill" href="{% url 'panel:panel-app' fila.paciente.pk %}">Panel</a>
+                                {% if fila.es_principal %}
+                                    <a class="pill" href="{% url 'pacientes:cuidadores' fila.paciente.pk %}">Cuidadores</a>
+                                    <a class="pill" href="{% url 'pacientes:autonomia' fila.paciente.pk %}">Autonomía</a>
+                                    <a class="pill" href="{% url 'pacientes:auditoria' fila.paciente.pk %}">Auditoría</a>
+                                {% endif %}
+                            </div>
                         </td>
                     </tr>
                 {% endfor %}
@@ -41,5 +38,5 @@
     {% else %}
         <p>Todavía no tienes pacientes asociados.</p>
     {% endif %}
-    <p><a href="{% url 'pacientes:paciente-create' %}">Registrar nuevo paciente</a></p>
+    <p><a class="btn" href="{% url 'pacientes:paciente-create' %}">Registrar nuevo paciente</a></p>
 {% endblock %}

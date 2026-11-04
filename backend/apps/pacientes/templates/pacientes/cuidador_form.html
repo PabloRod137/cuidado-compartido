@@ -10,9 +10,8 @@
         {{ form.as_p }}
         <button type="submit">Invitar</button>
     </form>
-    <p>
-        <a href="{% url 'pacientes:auditoria' paciente.pk %}">Ver historial</a>
-        &middot;
-        <a href="{% url 'pacientes:autonomia' paciente.pk %}">Gestionar autonomía</a>
-    </p>
+    <div class="pill-group">
+        <a class="pill" href="{% url 'pacientes:auditoria' paciente.pk %}">Ver historial</a>
+        <a class="pill" href="{% url 'pacientes:autonomia' paciente.pk %}">Gestionar autonomía</a>
+    </div>
 {% endblock %}

@@ -28,11 +28,9 @@
     {% else %}
         <p>Sin eventos registrados.</p>
     {% endif %}
-    <p>
-        <a href="{% url 'pacientes:cuidadores' paciente.pk %}">Gestionar cuidadores</a>
-        &middot;
-        <a href="{% url 'pacientes:cuidador-create' paciente.pk %}">Invitar cuidador</a>
-        &middot;
-        <a href="{% url 'pacientes:autonomia' paciente.pk %}">Gestionar autonomía</a>
-    </p>
+    <div class="pill-group">
+        <a class="pill" href="{% url 'pacientes:cuidadores' paciente.pk %}">Gestionar cuidadores</a>
+        <a class="pill" href="{% url 'pacientes:cuidador-create' paciente.pk %}">Invitar cuidador</a>
+        <a class="pill" href="{% url 'pacientes:autonomia' paciente.pk %}">Gestionar autonomía</a>
+    </div>
 {% endblock %}

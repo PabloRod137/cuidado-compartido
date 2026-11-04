@@ -10,9 +10,8 @@
         {{ form.as_p }}
         <button type="submit">Guardar</button>
     </form>
-    <p>
-        <a href="{% url 'pacientes:cuidador-create' paciente.pk %}">Invitar cuidador</a>
-        &middot;
-        <a href="{% url 'pacientes:auditoria' paciente.pk %}">Ver historial</a>
-    </p>
+    <div class="pill-group">
+        <a class="pill" href="{% url 'pacientes:cuidador-create' paciente.pk %}">Invitar cuidador</a>
+        <a class="pill" href="{% url 'pacientes:auditoria' paciente.pk %}">Ver historial</a>
+    </div>
 {% endblock %}
