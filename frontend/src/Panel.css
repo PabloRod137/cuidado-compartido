@@ -1,18 +1,23 @@
 .panel {
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: 16px;
+  padding-bottom: 2rem;
 }
 
 .panel section {
-  border: 1px solid light-dark(#d9d9d9, #3a3a3a);
-  border-radius: 8px;
-  padding: 16px;
+  background: #ffffff;
+  border: 0.5px solid #CDE9DF;
+  border-radius: 12px;
+  padding: 18px 20px;
 }
 
 .panel h2 {
   margin-top: 0;
-  font-size: 1.1rem;
+  font-size: 1.05rem;
+  font-family: 'Quicksand', sans-serif;
+  font-weight: 700;
+  color: #0F6E56;
 }
 
 .panel ul {
@@ -29,19 +34,42 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding: 6px 0;
+  border-top: 0.5px solid #EDF3F0;
+}
+
+.panel li:first-child {
+  border-top: none;
+}
+
+.panel button {
+  background: #D85A30;
+  color: #FAECE7;
+  border: none;
+  border-radius: 8px;
+  padding: 7px 14px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.panel button:hover {
+  opacity: 0.92;
 }
 
 .panel .toma-error {
-  color: #b00020;
-  font-size: 0.9rem;
+  color: #a32d2d;
+  font-size: 0.85rem;
   margin: 4px 0 0;
 }
 
 .panel .panel-error {
-  color: #b00020;
+  color: #a32d2d;
 }
 
 .panel .adherencia-valor {
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: #0F6E56;
+  margin: 0;
 }

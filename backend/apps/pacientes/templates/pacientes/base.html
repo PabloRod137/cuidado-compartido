@@ -2,30 +2,124 @@
 <html lang="es">
 <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Cuidado Compartido{% endblock %}</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CclipPath id='h'%3E%3Cpath d='M50,88 C20,65 5,45 5,28 C5,12 18,2 32,2 C40,2 47,7 50,15 C53,7 60,2 68,2 C82,2 95,12 95,28 C95,45 80,65 50,88 Z'/%3E%3C/clipPath%3E%3C/defs%3E%3Cg clip-path='url(%23h)'%3E%3Crect width='49' height='100' fill='%230F6E56'/%3E%3Crect x='51' width='49' height='100' fill='%23D85A30'/%3E%3C/g%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Nunito+Sans:wght@400;600&display=swap" rel="stylesheet">
     <style>
-        body { font-family: sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; color: #222; }
-        nav { margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid #ddd; }
-        nav a { margin-right: 1rem; }
-        nav button { background: none; border: none; color: #0645ad; text-decoration: underline; cursor: pointer; padding: 0; font: inherit; }
-        .errorlist { color: #b00020; list-style: none; padding: 0; }
+        :root {
+            --color-bg: #E1F5EE;
+            --color-surface: #FFFFFF;
+            --color-primary: #0F6E56;
+            --color-primary-light: #5DCAA5;
+            --color-primary-soft: #CDE9DF;
+            --color-accent: #D85A30;
+            --color-accent-soft: #FAECE7;
+            --color-text: #2C2C2A;
+            --color-text-muted: #5F5E5A;
+            --color-border: #CDE9DF;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Nunito Sans', sans-serif;
+            background: var(--color-bg);
+            color: var(--color-text);
+            margin: 0;
+            padding: 0 1rem 3rem;
+        }
+        .page { max-width: 760px; margin: 0 auto; }
+        header.brand {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 1.5rem 0 1rem;
+        }
+        .brand-mark { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+        .brand-mark svg { width: 34px; height: 34px; flex-shrink: 0; }
+        .brand-mark .wordmark { font-family: 'Quicksand', sans-serif; line-height: 1.05; }
+        .brand-mark .wordmark .top { display: block; font-size: 17px; font-weight: 700; color: var(--color-text); }
+        .brand-mark .wordmark .bottom { display: block; font-size: 17px; font-weight: 500; color: var(--color-primary); }
+        nav.session {
+            background: var(--color-surface);
+            border: 0.5px solid var(--color-border);
+            border-radius: 12px;
+            padding: .6rem 1rem;
+            margin-bottom: 1.5rem;
+            font-size: .9rem;
+            color: var(--color-text-muted);
+            display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .9rem;
+        }
+        nav.session a { color: var(--color-primary); text-decoration: none; font-weight: 600; }
+        nav.session a:hover { text-decoration: underline; }
+        nav.session button.link {
+            background: none; border: none; color: var(--color-primary);
+            text-decoration: none; font-weight: 600; cursor: pointer; padding: 0; font: inherit;
+        }
+        nav.session button.link:hover { text-decoration: underline; }
+        .card {
+            background: var(--color-surface);
+            border: 0.5px solid var(--color-border);
+            border-radius: 12px;
+            padding: 1.25rem 1.5rem;
+            margin-bottom: 1.25rem;
+        }
+        h1, h2, h3 { font-family: 'Quicksand', sans-serif; font-weight: 700; color: var(--color-primary); }
+        h1 { font-size: 1.6rem; }
+        h2 { font-size: 1.25rem; }
+        a { color: var(--color-primary); }
+        .errorlist { color: #a32d2d; list-style: none; padding: 0; font-size: .9rem; }
         .messages { list-style: none; padding: 0; }
-        .messages li { padding: .5rem .75rem; background: #e6f4ea; margin-bottom: .5rem; border-radius: 4px; }
-        table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
-        th, td { border: 1px solid #ccc; padding: .4rem .6rem; text-align: left; }
-        form p { margin: .75rem 0; }
+        .messages li {
+            padding: .6rem .9rem; background: var(--color-primary-soft); color: var(--color-primary);
+            margin-bottom: .6rem; border-radius: 8px; font-size: .9rem;
+        }
+        table { border-collapse: collapse; width: 100%; margin-top: .5rem; background: var(--color-surface); }
+        th, td { border-bottom: 0.5px solid var(--color-border); padding: .55rem .7rem; text-align: left; }
+        th { color: var(--color-text-muted); font-weight: 600; font-size: .85rem; }
+        form p { margin: .9rem 0; }
+        label { font-weight: 600; font-size: .9rem; color: var(--color-text-muted); }
+        input[type=text], input[type=password], input[type=email], input[type=number],
+        input[type=date], input[type=datetime-local], select, textarea {
+            width: 100%; padding: .5rem .65rem; border: 0.5px solid var(--color-border);
+            border-radius: 8px; font: inherit; color: var(--color-text); background: var(--color-surface);
+            margin-top: .25rem;
+        }
+        button, input[type=submit] {
+            background: var(--color-accent); color: var(--color-accent-soft);
+            border: none; border-radius: 8px; padding: .55rem 1.1rem;
+            font: inherit; font-weight: 600; cursor: pointer;
+        }
+        button:hover, input[type=submit]:hover { opacity: .92; }
+        button.secondary {
+            background: var(--color-surface); color: var(--color-primary);
+            border: 0.5px solid var(--color-primary);
+        }
     </style>
     {% block extra_head %}{% endblock %}
 </head>
 <body>
-    <nav>
+<div class="page">
+    <header class="brand">
+        <a class="brand-mark" href="{% if user.is_authenticated %}{% url 'pacientes:mis-pacientes' %}{% else %}{% url 'login' %}{% endif %}">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+                <defs><clipPath id="heart"><path d="M50,88 C20,65 5,45 5,28 C5,12 18,2 32,2 C40,2 47,7 50,15 C53,7 60,2 68,2 C82,2 95,12 95,28 C95,45 80,65 50,88 Z"/></clipPath></defs>
+                <g clip-path="url(#heart)">
+                    <rect width="49" height="100" fill="#0F6E56"/>
+                    <rect x="51" width="49" height="100" fill="#D85A30"/>
+                </g>
+            </svg>
+            <span class="wordmark"><span class="top">Cuidado</span><span class="bottom">compartido</span></span>
+        </a>
+    </header>
+
+    <nav class="session">
         {% if user.is_authenticated %}
             Conectado como {{ user.username }}
-            &mdash; <a href="{% url 'pacientes:mis-pacientes' %}">Mis pacientes</a>
-            &mdash; <a href="{% url 'pacientes:paciente-create' %}">Nuevo paciente</a>
+            &middot; <a href="{% url 'pacientes:mis-pacientes' %}">Mis pacientes</a>
+            &middot; <a href="{% url 'pacientes:paciente-create' %}">Nuevo paciente</a>
             <form action="{% url 'logout' %}" method="post" style="display:inline">
                 {% csrf_token %}
-                <button type="submit">Cerrar sesión</button>
+                <button type="submit" class="link">Cerrar sesión</button>
             </form>
         {% else %}
             <a href="{% url 'login' %}">Iniciar sesión</a>
@@ -40,6 +134,9 @@
         </ul>
     {% endif %}
 
-    {% block content %}{% endblock %}
+    <div class="card">
+        {% block content %}{% endblock %}
+    </div>
+</div>
 </body>
 </html>

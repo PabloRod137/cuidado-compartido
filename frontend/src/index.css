@@ -1,6 +1,7 @@
 :root {
-  color-scheme: light dark;
-  font: 16px/1.4 system-ui, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+  font: 16px/1.4 'Nunito Sans', system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: #2C2C2A;
 }
 
 body {
@@ -8,8 +9,8 @@ body {
 }
 
 #panel-root {
-  max-width: 960px;
+  max-width: 760px;
   margin: 0 auto;
-  padding: 16px;
+  padding: 0;
   box-sizing: border-box;
 }

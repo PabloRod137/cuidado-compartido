@@ -10,8 +10,10 @@
            margins. This is the entire "export" mechanism -- there is
            no server-side PDF generation anywhere in this project. */
         @media print {
-            nav, .messages { display: none; }
-            body { max-width: none; margin: 0; padding: 0; }
+            nav.session, .messages, header.brand { display: none; }
+            body { background: #fff; margin: 0; padding: 0; }
+            .page { max-width: none; }
+            .card { border: none; border-radius: 0; padding: 0; }
         }
     </style>
 {% endblock %}

@@ -5,20 +5,49 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Panel del dia</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3CclipPath id='h'%3E%3Cpath d='M50,88 C20,65 5,45 5,28 C5,12 18,2 32,2 C40,2 47,7 50,15 C53,7 60,2 68,2 C82,2 95,12 95,28 C95,45 80,65 50,88 Z'/%3E%3C/clipPath%3E%3C/defs%3E%3Cg clip-path='url(%23h)'%3E%3Crect width='49' height='100' fill='%230F6E56'/%3E%3Crect x='51' width='49' height='100' fill='%23D85A30'/%3E%3C/g%3E%3C/svg%3E">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&family=Nunito+Sans:wght@400;600&display=swap" rel="stylesheet">
     {% for href in vite.css %}
       <link rel="stylesheet" href="{% static href %}" />
     {% endfor %}
+    <style>
+      body { margin: 0; background: #E1F5EE; font-family: 'Nunito Sans', sans-serif; color: #2C2C2A; }
+      .panel-shell { max-width: 760px; margin: 0 auto; padding: 0 1rem 3rem; }
+      .panel-topbar { display: flex; align-items: center; justify-content: space-between; padding: 1.5rem 0 1rem; }
+      .panel-topbar .mark { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+      .panel-topbar svg { width: 30px; height: 30px; }
+      .panel-topbar .wordmark { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 15px; color: #2C2C2A; }
+      .panel-topbar .back { font-family: 'Nunito Sans', sans-serif; font-size: 14px; font-weight: 600; color: #0F6E56; text-decoration: none; }
+      .panel-topbar .back:hover { text-decoration: underline; }
+    </style>
   </head>
   <body>
-    <!--
-      Mount point for the React panel bundle (frontend/src/main.jsx).
-      data-paciente-id lets the bundle know which paciente's panel to
-      fetch from GET /api/pacientes/<id>/panel/ -- the React side of
-      that wiring is built in a later task; this view's own job is just
-      resolving `paciente` for the permission check and the entrypoint
-      filenames below.
-    -->
-    <div id="panel-root" data-paciente-id="{{ paciente.pk }}"></div>
+    <div class="panel-shell">
+      <div class="panel-topbar">
+        <a class="mark" href="{% url 'pacientes:mis-pacientes' %}">
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <defs><clipPath id="heart"><path d="M50,88 C20,65 5,45 5,28 C5,12 18,2 32,2 C40,2 47,7 50,15 C53,7 60,2 68,2 C82,2 95,12 95,28 C95,45 80,65 50,88 Z"/></clipPath></defs>
+            <g clip-path="url(#heart)">
+              <rect width="49" height="100" fill="#0F6E56"/>
+              <rect x="51" width="49" height="100" fill="#D85A30"/>
+            </g>
+          </svg>
+          <span class="wordmark">Cuidado compartido</span>
+        </a>
+        <a class="back" href="{% url 'pacientes:mis-pacientes' %}">&larr; Mis pacientes</a>
+      </div>
+      <!--
+        Mount point for the React panel bundle (frontend/src/main.jsx).
+        data-paciente-id lets the bundle know which paciente's panel to
+        fetch from GET /api/pacientes/<id>/panel/ -- the React side of
+        that wiring is built in a later task; this view's own job is just
+        resolving `paciente` for the permission check and the entrypoint
+        filenames below.
+      -->
+      <div id="panel-root" data-paciente-id="{{ paciente.pk }}"></div>
+    </div>
     <script type="module" src="{% static vite.js %}"></script>
   </body>
 </html>
