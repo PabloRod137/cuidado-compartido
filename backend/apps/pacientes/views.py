@@ -1,15 +1,14 @@
-"""Server-rendered (template-based) views for the pacientes app.
+"""Vistas con plantilla (server-rendered) de la app pacientes.
 
-These are a SEPARATE, parallel surface to `views_api.py` (the DRF API
-from Tasks 9/14): the "formularios validados" the grading guide
-requires, independent of the React panel. They call the same model
-operations as the API views and reuse the SAME domain permission
-functions from `permissions.py` (`es_principal`) -- never a
-reimplementation of the role logic.
+Son una capa SEPARADA y paralela a `views_api.py` (la API de DRF): los
+"formularios validados" que pide la guía del máster, independientes del
+panel de React. Hacen las mismas operaciones de modelo que las vistas de
+la API y reutilizan las MISMAS funciones de permisos de `permissions.py`
+(`es_principal`) -- nunca se reimplementa la lógica de roles aquí.
 
-Every mutating view calls `registrar_auditoria` itself, right after the
-model change, in the same method -- matching `views_api.py`'s
-convention -- so the audit trail stays easy to point at in review.
+Cada vista que modifica algo llama a `registrar_auditoria` ella misma,
+justo después del cambio, en el mismo método -- igual que hace
+`views_api.py` -- para que el rastro de auditoría sea fácil de localizar.
 """
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -31,17 +30,18 @@ User = get_user_model()
 
 
 class MisPacientesView(LoginRequiredMixin, TemplateView):
-    """GET /pacientes/ -- "Mis pacientes": the landing page after login
-    (`settings.LOGIN_REDIRECT_URL`).
+    """GET /pacientes/ -- "Mis pacientes": la página a la que se llega
+    tras iniciar sesión (`settings.LOGIN_REDIRECT_URL`).
 
-    Lists every `Paciente` the logged-in user has an active
-    `RelacionCuidado` for (as principal or secundario cuidador), plus
-    the user's own `Paciente` record if they are a patient themself.
-    Each row links onward to that patient's `listas`
-    (medicación/notas/citas), `informe` and the React `panel`, and --
-    for a principal only -- to cuidador management/autonomía/auditoría.
-    `PacienteCreateView` ("crear paciente") stays reachable from here as
-    a plain link, never the forced landing destination.
+    Lista cada `Paciente` sobre el que el usuario tiene una
+    `RelacionCuidado` activa (como principal o secundario), más su
+    propia ficha de `Paciente` si quien ha entrado es el propio paciente.
+    Cada fila enlaza a las `listas` de ese paciente (medicación/notas/
+    citas), al `informe` y al `panel` de React, y -- solo si es
+    principal -- también a gestión de cuidadores/autonomía/auditoría.
+    "Crear paciente" sigue siendo un enlace más desde aquí, no el destino
+    forzoso al entrar (eso fue justo lo que arregló la revisión final:
+    antes de esto no había ninguna página desde la que navegar la app).
     """
 
     template_name = "pacientes/mis_pacientes.html"
@@ -64,12 +64,12 @@ class MisPacientesView(LoginRequiredMixin, TemplateView):
             for paciente in pacientes_como_cuidador
         ]
 
-        # The patient's own login account also has a `Paciente` record
-        # (see `PacienteCreateView`'s docstring: it is always a
-        # brand-new, distinct `User`, never reused for a caregiver), so
-        # it won't already be in `pacientes_como_cuidador` above unless
-        # that account also happens to be its own cuidador (never the
-        # case in this project, but checked anyway via `ids_vistos`).
+        # La cuenta del propio paciente también tiene su ficha de
+        # `Paciente` (ver el docstring de `PacienteCreateView`: siempre
+        # es un `User` nuevo y distinto, nunca reutilizado como
+        # cuidador), así que normalmente no estará ya en
+        # `pacientes_como_cuidador` -- pero se comprueba con
+        # `ids_vistos` por si acaso, para no duplicar la fila.
         paciente_propio = getattr(user, "paciente", None)
         if paciente_propio is not None and paciente_propio.id not in ids_vistos:
             filas.append({"paciente": paciente_propio, "es_principal": False})
@@ -79,15 +79,15 @@ class MisPacientesView(LoginRequiredMixin, TemplateView):
 
 
 class PacienteEsPrincipalMixin(UserPassesTestMixin):
-    """Restricts a view to the active principal caregiver of the
-    `Paciente` identified by the `pk` URL kwarg.
+    """Restringe una vista al cuidador principal activo del `Paciente`
+    que indique el `pk` de la URL.
 
-    Reuses `permissions.es_principal` -- the same function
-    `api_permissions.EsCuidadorPrincipal` wraps for the DRF API -- so
-    the role logic is defined exactly once. An anonymous user is
-    redirected to the login page (302, via `UserPassesTestMixin`'s
-    default `handle_no_permission`); an authenticated user who is not
-    the principal gets a 403, matching the API's behaviour.
+    Reutiliza `permissions.es_principal` -- la misma función que envuelve
+    `api_permissions.EsCuidadorPrincipal` para la API -- así la lógica de
+    roles está definida una sola vez. Un usuario anónimo se redirige al
+    login (302, comportamiento por defecto de `UserPassesTestMixin`); un
+    usuario autenticado que no sea el principal recibe un 403, igual que
+    en la API.
     """
 
     def get_paciente(self):
@@ -102,12 +102,12 @@ class PacienteEsPrincipalMixin(UserPassesTestMixin):
 
 
 class PacienteCreateView(LoginRequiredMixin, FormView):
-    """Registers a new patient.
+    """Da de alta a un paciente nuevo.
 
-    Mirrors `views_api.PacienteCreateView`: any authenticated user may
-    do this, and it always creates a brand-new `User` for the patient
-    (never `request.user`), with the caller becoming the patient's
-    principal caregiver.
+    Es el equivalente en plantilla de `views_api.PacienteCreateView`:
+    cualquier usuario autenticado puede hacerlo, y siempre crea un `User`
+    nuevo para el paciente (nunca `request.user`), quedando quien hace la
+    petición como su cuidador principal.
     """
 
     template_name = "pacientes/paciente_form.html"
@@ -136,8 +136,9 @@ class PacienteCreateView(LoginRequiredMixin, FormView):
 
 
 class CuidadorInviteView(LoginRequiredMixin, PacienteEsPrincipalMixin, FormView):
-    """Invites a secondary caregiver for a patient. Principal only --
-    mirrors `views_api.PacienteCuidadoresView`."""
+    """Invita a un cuidador secundario para un paciente. Solo el
+    principal -- equivalente en plantilla de
+    `views_api.PacienteCuidadoresView`."""
 
     template_name = "pacientes/cuidador_form.html"
     form_class = CuidadorInviteForm
@@ -170,8 +171,8 @@ class CuidadorInviteView(LoginRequiredMixin, PacienteEsPrincipalMixin, FormView)
 
 
 class AutonomiaUpdateView(LoginRequiredMixin, PacienteEsPrincipalMixin, FormView):
-    """Sets `Paciente.puede_autogestionarse`. Principal only -- mirrors
-    `views_api.PacienteAutonomiaView`."""
+    """Cambia `Paciente.puede_autogestionarse`. Solo el principal --
+    equivalente en plantilla de `views_api.PacienteAutonomiaView`."""
 
     template_name = "pacientes/autonomia.html"
     form_class = AutonomiaForm
@@ -203,9 +204,10 @@ class AutonomiaUpdateView(LoginRequiredMixin, PacienteEsPrincipalMixin, FormView
 
 
 class AuditoriaListView(LoginRequiredMixin, PacienteEsPrincipalMixin, ListView):
-    """Read-only audit history for a patient. Principal only -- mirrors
-    `views_api.PacienteAuditoriaView`. This view defines only `get`
-    (via `ListView`), so POST/PUT/DELETE are rejected with 405."""
+    """Historial de auditoría de un paciente, solo lectura. Solo el
+    principal -- equivalente en plantilla de
+    `views_api.PacienteAuditoriaView`. Al ser un `ListView`, solo define
+    `get`, así que un POST/PUT/DELETE aquí se rechaza con 405."""
 
     template_name = "pacientes/auditoria.html"
     context_object_name = "logs"
@@ -224,13 +226,14 @@ class AuditoriaListView(LoginRequiredMixin, PacienteEsPrincipalMixin, ListView):
 
 
 class CuidadoresListView(LoginRequiredMixin, PacienteEsPrincipalMixin, ListView):
-    """Lists a patient's active cuidadores (principal and secundario).
-    Principal only -- same access as `AuditoriaListView`.
+    """Lista los cuidadores activos de un paciente (principal y
+    secundarios). Solo el principal -- mismo acceso que `AuditoriaListView`.
 
-    The only action offered from here is revoking a SECUNDARIO
-    caregiver's access (`CuidadorRevocarView`, below): adding a second
-    principal has no UI yet in this pass -- a known, deliberate gap,
-    not an oversight (see the final-review fix wave's finding 7).
+    La única acción que se ofrece desde aquí es revocar a un cuidador
+    SECUNDARIO (`CuidadorRevocarView`, más abajo): añadir un segundo
+    principal todavía no tiene interfaz -- es una carencia conocida y
+    deliberada, no un despiste (quedó anotada como tal en la revisión
+    final del proyecto, hallazgo 7).
     """
 
     template_name = "pacientes/cuidadores_list.html"
@@ -250,12 +253,12 @@ class CuidadoresListView(LoginRequiredMixin, PacienteEsPrincipalMixin, ListView)
 
 
 class RelacionEsPrincipalMixin(UserPassesTestMixin):
-    """Restricts a view to the active principal caregiver of the
-    `Paciente` linked to the `RelacionCuidado` identified by the `pk`
-    URL kwarg (not a `Paciente` pk directly) -- mirrors
-    `PacienteEsPrincipalMixin`, adapted for an action keyed by the
-    relación itself (same split `apps.seguimiento.views` uses between
-    `PacienteEnPkMixin` and `CitaObjetoMixin`/`MedicacionObjetoMixin`).
+    """Restringe una vista al cuidador principal activo del `Paciente`
+    ligado a la `RelacionCuidado` que indique el `pk` de la URL (no un
+    `pk` de `Paciente` directamente) -- la versión de
+    `PacienteEsPrincipalMixin` para una acción identificada por la
+    propia relación (el mismo reparto que usa `apps.seguimiento.views`
+    entre `PacienteEnPkMixin` y `CitaObjetoMixin`/`MedicacionObjetoMixin`).
     """
 
     def get_relacion(self):
@@ -270,19 +273,21 @@ class RelacionEsPrincipalMixin(UserPassesTestMixin):
 
 
 class CuidadorRevocarView(LoginRequiredMixin, RelacionEsPrincipalMixin, View):
-    """POST-only: revokes a caregiver's `RelacionCuidado`. Principal
-    only, resolved from the relación's own patient (never trusted from
-    elsewhere in the URL), mirroring `views_api.RelacionRevocarView`.
+    """Solo POST: revoca la `RelacionCuidado` de un cuidador. Solo el
+    principal, resuelto a partir del propio paciente de la relación
+    (nunca de otra parte de la URL) -- equivalente en plantilla de
+    `views_api.RelacionRevocarView`.
 
-    Reuses `permissions.revocar_relacion` for the self-lockout guard --
-    revoking the last active principal is rejected with a flash error
-    instead of being applied -- the exact same function the API calls,
-    never a reimplementation. The template UI (`cuidadores_list.html`)
-    only ever renders a "Revocar" button for a SECUNDARIO row, so that
-    guard should never actually fire from this surface in practice; it
-    stays in the shared function regardless, since this view's own
-    permission check has no way to stop a crafted POST naming a
-    principal relación's id directly.
+    Reutiliza `permissions.revocar_relacion` para la comprobación de
+    "no te quedes sin principal" -- revocar al último principal activo
+    se rechaza con un mensaje de error en vez de aplicarse, usando
+    exactamente la misma función que llama la API, nunca una copia. La
+    plantilla (`cuidadores_list.html`) solo muestra el botón "Revocar"
+    en una fila SECUNDARIO, así que ese bloqueo no debería saltar nunca
+    desde aquí en la práctica -- pero se mantiene en la función
+    compartida igualmente, porque el permiso de esta vista no evita por
+    sí solo que alguien mande a mano un POST con el id de una relación
+    principal.
     """
 
     def post(self, request, *args, **kwargs):

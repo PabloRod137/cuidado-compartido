@@ -1,13 +1,17 @@
-"""Medication-adherence business logic.
+"""Lógica de negocio sobre medicación y adherencia al tratamiento.
 
-There is no cron/Celery job in this project. "Today's pending doses" are
-never pre-created as rows: `tomas_pendientes_hoy` computes them on every
-call by comparing each active `Horario` against whether a `RegistroToma`
-already exists for today. Keep it that way — do not add a scheduler or
-pre-create `RegistroToma` rows for future dates.
+Aquí no hay ningún cron ni Celery. Las "tomas pendientes de hoy" nunca
+se precrean como filas en la base de datos: `tomas_pendientes_hoy` las
+calcula al vuelo cada vez que se llama, comparando cada `Horario` activo
+contra si ya existe un `RegistroToma` para hoy. Que quede así, por
+favor: no merece la pena meter un scheduler en un proyecto de este
+tamaño, y es justo el tipo de pieza extra que podría fallar en el peor
+momento posible (el día de la demo).
 
-Permission checks (who may call `registrar_toma` for a given patient) are
-the API layer's responsibility (Task 11), not this module's.
+Este módulo no comprueba permisos (quién puede registrar una toma de
+qué paciente) — eso es cosa de la capa de la API/vistas, no de aquí.
+Mantener la lógica de negocio separada de quién tiene permiso para
+ejecutarla hace que cada pieza se pueda testear por separado.
 """
 from datetime import timedelta
 
@@ -19,9 +23,10 @@ from apps.seguimiento.models import Horario, RegistroToma
 
 
 def _horarios_activos(paciente, fecha):
-    """`Horario`s of `paciente`'s medications that are active as of `fecha`:
-    `activa=True`, started on or before `fecha`, and not yet ended (no
-    `fecha_fin`, or `fecha_fin` on or after `fecha`)."""
+    """Horarios de las medicaciones de `paciente` que estaban activos en
+    `fecha`: la medicación tiene `activa=True`, ya había empezado
+    (`fecha_inicio` <= `fecha`) y todavía no había acabado (sin
+    `fecha_fin`, o `fecha_fin` en o después de `fecha`)."""
     return Horario.objects.filter(
         medicacion__paciente=paciente,
         medicacion__activa=True,
@@ -30,10 +35,12 @@ def _horarios_activos(paciente, fecha):
 
 
 def tomas_pendientes_hoy(paciente):
-    """List today's pending doses for `paciente`: one dict per active
-    `Horario` with no `RegistroToma` for today yet.
+    """Lista de tomas pendientes de hoy para `paciente`: un diccionario
+    por cada `Horario` activo que todavía no tiene un `RegistroToma`
+    registrado hoy.
 
-    Returns a list of dicts with keys `horario_id`, `farmaco`, `hora`.
+    Devuelve una lista de dicts con las claves `horario_id`, `farmaco`
+    y `hora`.
     """
     today = timezone.localdate()
     horarios = (
@@ -52,23 +59,30 @@ def tomas_pendientes_hoy(paciente):
 
 
 def _adherencia_en_periodo(paciente, dias):
-    """Adherence percentage for `paciente` over the last `dias` days
-    (today inclusive): `tomadas / esperadas * 100`, rounded to 1
-    decimal. `0.0` if nothing was expected (no active horarios).
+    """Porcentaje de adherencia de `paciente` en los últimos `dias` días
+    (hoy incluido): `tomadas / esperadas * 100`, redondeado a 1 decimal.
+    Devuelve `0.0` si no se esperaba ninguna toma (sin horarios
+    activos).
 
-    "esperadas" and "tomadas" must be drawn from the same population of
-    horarios for each day, or the percentage can exceed 100% (e.g. when
-    a medication that was perfectly taken gets deactivated partway
-    through the window) or undercount a medication that only started
-    partway through the window. So this walks the window day by day:
-    for each day it finds the horarios that were actually active THAT
-    day (`_horarios_activos`) and only counts `RegistroToma` rows tied
-    to one of those same horarios towards "tomadas".
+    Punto importante, y motivo de un bug real que hubo que arreglar:
+    "esperadas" y "tomadas" tienen que salir siempre del mismo conjunto
+    de horarios para cada día, o el porcentaje puede dispararse por
+    encima del 100% (por ejemplo, si una medicación que se tomó siempre
+    perfectamente se desactiva a mitad de la ventana) o quedarse corto
+    con una medicación que empezó a mitad de camino. Por eso esta
+    función recorre la ventana día a día: para cada día calcula qué
+    horarios estaban realmente activos ESE día en concreto
+    (`_horarios_activos`) y solo cuenta como "tomadas" los registros
+    atados a esos mismos horarios de ese día.
 
-    Note `Medicacion.activa` is a current flag, not a per-day one -- the
-    schema has no "deactivated on" date -- so a medication deactivated
-    partway through the window is treated as inactive for the whole
-    window. That's the closest reasonable interpretation available.
+    Un detalle que conviene tener claro si te preguntan en la defensa:
+    `Medicacion.activa` es un interruptor del momento actual, no algo
+    con fecha ("desactivada el día X") — el modelo de datos no guarda
+    cuándo se desactivó. Así que una medicación que se desactiva a
+    mitad de la ventana se trata como inactiva en TODA la ventana, no
+    solo a partir de ese punto. Es la interpretación más razonable que
+    se puede hacer con los datos que tenemos, pero es una simplificación
+    consciente, no un descuido.
     """
     today = timezone.localdate()
     desde = today - timedelta(days=dias - 1)
@@ -91,27 +105,29 @@ def _adherencia_en_periodo(paciente, dias):
 
 
 def adherencia_ultimos_7_dias(paciente):
-    """Adherence percentage for `paciente` over the last 7 days. See
+    """Porcentaje de adherencia de `paciente` en los últimos 7 días. Ver
     `_adherencia_en_periodo`."""
     return _adherencia_en_periodo(paciente, 7)
 
 
 def adherencia_ultimo_mes(paciente):
-    """Adherence percentage for `paciente` over the last 30 days. Same
-    computation as `adherencia_ultimos_7_dias`, just over a longer
-    window. See `_adherencia_en_periodo`."""
+    """Porcentaje de adherencia de `paciente` en los últimos 30 días.
+    Mismo cálculo que `adherencia_ultimos_7_dias`, solo que con una
+    ventana más larga (la usa el informe exportable). Ver
+    `_adherencia_en_periodo`."""
     return _adherencia_en_periodo(paciente, 30)
 
 
 def registrar_toma(horario, usuario, fecha=None):
-    """Record that `horario`'s dose was taken on `fecha` (today, if not
-    given), registered by `usuario`.
+    """Registra que la toma de `horario` se hizo en `fecha` (hoy, si no
+    se indica otra), a nombre de `usuario`.
 
-    Raises `ValidationError` if a `RegistroToma` already exists for that
-    `(horario, fecha)`, if the medication's `fecha_fin` has already
-    passed as of `fecha`, or if the medication is not `activa`. Does not
-    check whether `usuario` is allowed to register for this patient —
-    that is the API layer's job (Task 11).
+    Lanza `ValidationError` si ya existe un `RegistroToma` para ese
+    `(horario, fecha)`, si la `fecha_fin` de la medicación ya pasó en
+    esa `fecha`, o si la medicación está desactivada (`activa=False`).
+    No comprueba si `usuario` tiene permiso para registrar tomas de
+    este paciente — eso es responsabilidad de la vista que llama a esta
+    función, no de este servicio.
     """
     if fecha is None:
         fecha = timezone.localdate()
@@ -137,8 +153,11 @@ def registrar_toma(horario, usuario, fecha=None):
             horario=horario, fecha=fecha, registrado_por=usuario
         )
     except IntegrityError:
-        # Race condition: another request created the row between our
-        # existence check and this create().
+        # Condición de carrera: otra petición ha creado la fila justo
+        # entre que comprobamos que no existía y que intentamos crearla.
+        # Con tráfico real (dos cuidadores registrando la misma toma a
+        # la vez) esto puede pasar de verdad, así que lo cubrimos en vez
+        # de confiar solo en el `.exists()` de arriba.
         raise ValidationError(
             "Ya existe un registro de toma para este horario en esta fecha."
         )

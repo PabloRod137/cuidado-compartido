@@ -1,15 +1,15 @@
-"""DRF object-level permission classes for the pacientes app.
+"""Clases de permisos de DRF (a nivel de objeto) para la app pacientes.
 
-These are thin wrappers around the domain-logic functions in
-`permissions.py` (the single source of truth for "can this user act on
-this patient" — see that module's docstring). No permission logic is
-duplicated here; each class only translates a domain check into DRF's
-`has_object_permission(request, view, obj)` contract.
+Son envoltorios finos sobre las funciones de `permissions.py` (la fuente
+de verdad real sobre "quién puede hacer qué" — ver el docstring de ese
+módulo). Aquí no se duplica ninguna lógica de roles: cada clase solo
+traduce una comprobación del dominio al contrato de DRF
+`has_object_permission(request, view, obj)`.
 
-`obj` must already be the relevant `Paciente` instance. Views that need
-to resolve a `Paciente` from a nested object (e.g. a `Medicacion` or
-`Horario`) are responsible for that resolution themselves — this module
-does not do it.
+`obj` tiene que ser ya el `Paciente` correspondiente. Si una vista
+necesita resolver el paciente a partir de un objeto anidado (por ejemplo,
+una `Medicacion` o un `Horario`), esa resolución es cosa suya — este
+módulo no la hace.
 """
 from rest_framework.permissions import BasePermission
 
@@ -23,8 +23,8 @@ from apps.pacientes.permissions import (
 
 
 class EsCuidadorDelPaciente(BasePermission):
-    """Allows any active caregiver of the patient, or the patient
-    themself, to access `obj` (a `Paciente`)."""
+    """Deja pasar a cualquier cuidador activo del paciente, o al propio
+    paciente. Pensada para accesos de solo lectura."""
 
     def has_object_permission(self, request, view, obj):
         return (
@@ -34,44 +34,44 @@ class EsCuidadorDelPaciente(BasePermission):
 
 
 class EsCuidadorActivo(BasePermission):
-    """Allows any active caregiver of the patient (principal or
-    secundario) -- but never the patient themself.
+    """Deja pasar a cualquier cuidador activo (principal o secundario),
+    pero nunca al propio paciente.
 
-    Needed for actions like CRUD on `Cita`, where the spec's permission
-    matrix grants write access to both caregiver roles while explicitly
-    restricting the patient to read-only, which is stricter than
-    `EsCuidadorDelPaciente` (also allows the patient) and looser than
-    `EsCuidadorPrincipal` (principal only)."""
+    Hace falta para cosas como el CRUD de `Cita`, donde la matriz de
+    permisos da acceso de escritura a los dos roles de cuidador a la vez
+    que deja al paciente en solo lectura — más estricta que
+    `EsCuidadorDelPaciente` (que también deja pasar al paciente) y más
+    permisiva que `EsCuidadorPrincipal` (solo el principal)."""
 
     def has_object_permission(self, request, view, obj):
         return es_cuidador(request.user, obj)
 
 
 class EsCuidadorPrincipal(BasePermission):
-    """Allows only the patient's active principal caregiver."""
+    """Solo deja pasar al cuidador principal activo del paciente."""
 
     def has_object_permission(self, request, view, obj):
         return es_principal(request.user, obj)
 
 
 class PuedeRegistrar(BasePermission):
-    """Allows whoever may register care activity (tomas, notas, etc.)
-    for the patient: any active caregiver, or the patient themself when
-    they are allowed to self-manage."""
+    """Deja pasar a quien pueda registrar actividad de cuidado (tomas,
+    notas...): cualquier cuidador activo, o el propio paciente cuando
+    tiene permiso para autogestionarse."""
 
     def has_object_permission(self, request, view, obj):
         return puede_registrar(request.user, obj)
 
 
 class PacienteActivo(BasePermission):
-    """Blocks creating a new Medicacion/Nota/Cita/RegistroToma for an
-    archived (`Paciente.activo=False`) patient.
+    """Bloquea crear una nueva Medicacion/Nota/Cita/RegistroToma si el
+    paciente está archivado (`Paciente.activo=False`).
 
-    Meant to be composed alongside a role permission class on
-    CREATE-only endpoints -- e.g.
+    Se combina con una clase de rol en los endpoints de CREACIÓN, por
+    ejemplo:
     `permission_classes = [IsAuthenticated, EsCuidadorPrincipal, PacienteActivo]`
-    -- never on a GET/read endpoint: archiving a patient must not take
-    away read access to their existing history.
+    Nunca se pone en un endpoint de solo lectura: archivar a un paciente
+    no debe quitarle a nadie el acceso a su historial ya existente.
     """
 
     message = "No se puede crear: el paciente está archivado."

@@ -1,59 +1,59 @@
-"""Server-rendered (template-based) views for the seguimiento app.
+"""Vistas con plantillas de Django (renderizadas en el servidor) para
+la app seguimiento.
 
-These are a SEPARATE, parallel surface to `views_api.py` (the DRF API
-from Tasks 10-13): the "formularios validados" the grading guide
-requires, independent of the React panel. They call the same model
-operations as the API views and reuse the SAME domain permission
-functions from `apps.pacientes.permissions` (`es_principal`,
-`es_cuidador`, `puede_registrar`) -- never a reimplementation of the
-role logic, matching Task 16's `PacienteEsPrincipalMixin` discipline.
+Esto es una superficie SEPARADA y paralela a `views_api.py` (la API de
+DRF): son los "formularios validados" que pide la guía del máster,
+independientes del panel de React. Llaman a las mismas operaciones
+sobre los modelos que las vistas de la API, y reutilizan EXACTAMENTE
+las mismas funciones de permisos de `apps.pacientes.permissions`
+(`es_principal`, `es_cuidador`, `puede_registrar`) -- nunca se vuelve a
+escribir esa lógica de roles aquí, mismo criterio que
+`PacienteEsPrincipalMixin`.
 
-Per spec §5's permission matrix (mirrored exactly from `views_api.py`):
-- Medicación/horarios CRUD: principal cuidador only.
-- Notas: create-only for any active cuidador or an autonomous patient
-  (`puede_registrar`) -- there is intentionally no edit view at all,
-  not even a hidden one, since `Nota.texto` is immutable once created.
-- Citas CRUD: any active cuidador (principal or secundario), never the
-  patient themself, even when `puede_autogestionarse`.
+Según la matriz de permisos del apartado 5 de la memoria (calcada de
+`views_api.py`):
+- CRUD de medicación/horarios: solo el cuidador principal.
+- Notas: solo se pueden crear (cualquier cuidador activo, o un
+  paciente autónomo vía `puede_registrar`) -- a propósito no existe
+  ninguna vista de edición, ni siquiera oculta, porque `Nota.texto` es
+  inmutable una vez creada.
+- CRUD de citas: cualquier cuidador activo (principal o secundario),
+  nunca el propio paciente, aunque tenga `puede_autogestionarse`.
 """
 from django.contrib import messages
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.generic import CreateView, TemplateView, UpdateView, View
 
-from apps.pacientes.models import Paciente
+from apps.pacientes.mixins import (
+    EsCuidadorDelPacienteMixin,
+    EsCuidadorMixin,
+    EsPrincipalMixin,
+    PacienteEnPkMixin,
+    PuedeRegistrarMixin,
+    RequierePacienteActivoMixin,
+)
 from apps.pacientes.permissions import es_cuidador, es_principal, puede_registrar
 from apps.seguimiento.forms import CitaForm, HorarioFormSet, MedicacionForm, NotaForm
 from apps.seguimiento.models import Cita, Medicacion, Nota
 
-
-# -- Permission mixins --------------------------------------------------------
-#
-# Split in two halves that compose via multiple inheritance:
-#   - a "paciente resolver" mixin (how to find the relevant `Paciente`
-#     from the URL -- directly via a `pk` kwarg, or indirectly via a
-#     related object), and
-#   - a "domain check" mixin (which function from `permissions.py`
-#     decides access for this `Paciente`).
-# This keeps every permission decision a direct call into
-# `apps.pacientes.permissions`, never a reimplementation.
-
-
-class PacienteEnPkMixin:
-    """Resolves the `Paciente` directly from the `pk` URL kwarg."""
-
-    def get_paciente(self):
-        if not hasattr(self, "_paciente"):
-            self._paciente = get_object_or_404(Paciente, pk=self.kwargs["pk"])
-        return self._paciente
+# Los mixins de permisos (PacienteEnPkMixin, EsPrincipalMixin,
+# EsCuidadorMixin, PuedeRegistrarMixin, EsCuidadorDelPacienteMixin,
+# RequierePacienteActivoMixin) viven en apps.pacientes.mixins: son
+# genéricos, no tienen nada de "seguimiento" en sí, y apps.panel.views
+# también los necesita -- antes estaban duplicados a mano en los dos
+# sitios. Aquí solo se quedan los mixins que SÍ son específicos de esta
+# app, porque resuelven el Paciente a partir de un objeto propio de
+# seguimiento (una Medicacion o una Cita).
 
 
 class MedicacionObjetoMixin:
-    """Resolves the `Medicacion` from the `pk` URL kwarg, and the
-    `Paciente` from it. Also serves as `UpdateView.get_object`."""
+    """Resuelve la `Medicacion` a partir del `pk` de la URL, y el
+    `Paciente` a partir de ella. También hace de `get_object` para las
+    vistas tipo `UpdateView`."""
 
     def get_medicacion(self):
         if not hasattr(self, "_medicacion"):
@@ -68,8 +68,9 @@ class MedicacionObjetoMixin:
 
 
 class CitaObjetoMixin:
-    """Resolves the `Cita` from the `pk` URL kwarg, and the `Paciente`
-    from it. Also serves as `UpdateView.get_object`."""
+    """Resuelve la `Cita` a partir del `pk` de la URL, y el `Paciente`
+    a partir de ella. También hace de `get_object` para las vistas tipo
+    `UpdateView`."""
 
     def get_cita(self):
         if not hasattr(self, "_cita"):
@@ -83,76 +84,14 @@ class CitaObjetoMixin:
         return self.get_cita().paciente
 
 
-class BaseAccesoPacienteMixin(UserPassesTestMixin):
-    """Denies anonymous users (handled by `LoginRequiredMixin`, used
-    alongside this one) and otherwise delegates to `tiene_permiso`,
-    which subclasses define as a direct call into
-    `apps.pacientes.permissions`."""
-
-    def test_func(self):
-        if not self.request.user.is_authenticated:
-            return False
-        return self.tiene_permiso(self.request.user, self.get_paciente())
-
-
-class EsPrincipalMixin(BaseAccesoPacienteMixin):
-    """Principal cuidador only -- medicación/horarios CRUD."""
-
-    def tiene_permiso(self, user, paciente):
-        return es_principal(user, paciente)
-
-
-class EsCuidadorMixin(BaseAccesoPacienteMixin):
-    """Any active cuidador (principal or secundario), never the patient
-    themself -- citas CRUD."""
-
-    def tiene_permiso(self, user, paciente):
-        return es_cuidador(user, paciente)
-
-
-class PuedeRegistrarMixin(BaseAccesoPacienteMixin):
-    """Any active cuidador, or an autonomous patient -- creating a
-    nota."""
-
-    def tiene_permiso(self, user, paciente):
-        return puede_registrar(user, paciente)
-
-
-class EsCuidadorDelPacienteMixin(BaseAccesoPacienteMixin):
-    """Any active cuidador, or the patient themself -- read access to
-    the aggregate lists view."""
-
-    def tiene_permiso(self, user, paciente):
-        return es_cuidador(user, paciente) or paciente.usuario_id == user.id
-
-
-class RequierePacienteActivoMixin:
-    """Mixin for CREATE views only: additionally requires the patient to
-    not be archived (`Paciente.activo=False`), on top of whatever role
-    check the other permission mixin already enforces.
-
-    Must come BEFORE the role mixin in the class's base list so that
-    `self.tiene_permiso` resolves here first; `super().tiene_permiso(...)`
-    then calls through to the role mixin's own check via the normal MRO.
-    Mirrors the API's `PacienteActivo` permission class
-    (`apps.pacientes.api_permissions`), composed the same way, on the
-    same create-only endpoints -- never on update/delete or read views,
-    so archiving a patient never takes away read access to their
-    existing history.
-    """
-
-    def tiene_permiso(self, user, paciente):
-        return paciente.activo and super().tiene_permiso(user, paciente)
-
-
 # -- Medicación/horarios (principal only) ------------------------------------
 
 
 class MedicacionFormMixin:
-    """Shared context/form-valid logic for create and update: both
-    render the same template with a `MedicacionForm` plus a nested
-    `HorarioFormSet`, matching the API's nested-write behaviour in
-    `MedicacionSerializer`."""
+    """Lógica compartida de contexto/form_valid entre crear y editar:
+    las dos renderizan la misma plantilla con un `MedicacionForm` más
+    un `HorarioFormSet` anidado, igual que `MedicacionSerializer` hace
+    con la escritura anidada en la API."""
 
     form_class = MedicacionForm
     template_name = "seguimiento/medicacion_form.html"
@@ -177,12 +116,15 @@ class MedicacionFormMixin:
             return self.render_to_response(
                 self.get_context_data(form=form, horario_formset=horario_formset)
             )
-        # Wrapped in a transaction: the formset's deletions (below, via
-        # `horario_formset.save()`) can raise `ProtectedError` for a
-        # `Horario` that still has `RegistroToma` history, AFTER
-        # `form.save()` has already written this medicación's other
-        # field changes (e.g. `dosis`). Without this, that partial write
-        # would commit even though the horario change failed.
+        # Va todo dentro de una transacción porque las bajas del
+        # formset (más abajo, en `horario_formset.save()`) pueden
+        # lanzar `ProtectedError` si algún `Horario` todavía tiene
+        # historial de tomas, y eso pasa DESPUÉS de que `form.save()`
+        # ya haya guardado el resto de cambios de la medicación (por
+        # ejemplo, la `dosis`). Sin la transacción, esos cambios se
+        # quedarían guardados aunque el cambio de horarios fallase --
+        # exactamente el mismo problema que se resolvió en la API, aquí
+        # replicado para la plantilla.
         try:
             with transaction.atomic():
                 self.object = form.save()
@@ -225,9 +167,10 @@ class MedicacionUpdateView(
 class MedicacionDeleteView(
     LoginRequiredMixin, MedicacionObjetoMixin, EsPrincipalMixin, View
 ):
-    """POST-only delete, matching `views_api.MedicacionDetailView.delete`
-    (including the same `ProtectedError` -> friendly-message handling
-    when the medicación still has horarios)."""
+    """Borrado solo por POST, igual que
+    `views_api.MedicacionDetailView.delete` (incluido el mismo manejo
+    de `ProtectedError` -> mensaje claro cuando la medicación todavía
+    tiene horarios asociados)."""
 
     def post(self, request, *args, **kwargs):
         medicacion = self.get_medicacion()
@@ -314,7 +257,8 @@ class CitaUpdateView(
 
 
 class CitaDeleteView(LoginRequiredMixin, CitaObjetoMixin, EsCuidadorMixin, View):
-    """POST-only delete, matching `views_api.CitaDetailView.delete`."""
+    """Borrado solo por POST, igual que
+    `views_api.CitaDetailView.delete`."""
 
     def post(self, request, *args, **kwargs):
         cita = self.get_cita()
@@ -330,9 +274,10 @@ class CitaDeleteView(LoginRequiredMixin, CitaObjetoMixin, EsCuidadorMixin, View)
 class SeguimientoListasView(
     LoginRequiredMixin, PacienteEnPkMixin, EsCuidadorDelPacienteMixin, TemplateView
 ):
-    """Shows, for one patient, the medicaciones (with horarios), notas
-    (soft-deleted ones excluded) and citas together -- the read surface
-    every CRUD form above links back to."""
+    """Muestra, para un paciente, sus medicaciones (con horarios),
+    notas (sin las dadas de baja lógica) y citas todo junto -- es la
+    pantalla de lectura a la que vuelven todos los formularios CRUD de
+    arriba."""
 
     template_name = "seguimiento/listas.html"
 

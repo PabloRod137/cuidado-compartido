@@ -1,14 +1,16 @@
-"""API views for the pacientes app.
+"""Vistas de la API para la app pacientes.
 
-Every mutating view calls `registrar_auditoria` itself, right after the
-model change, in the same method -- never via a signal -- so the audit
-trail stays easy to point at in review.
+Cada vista que modifica algo llama a `registrar_auditoria` ella misma,
+justo después de guardar el cambio, en el mismo método -- nunca mediante
+una señal de Django -- para que quede fácil de señalar en la revisión
+de dónde sale cada entrada del log.
 
-Object-level permission checks always go through the existing
-`EsCuidadorPrincipal` / `EsCuidadorDelPaciente` classes from
-`api_permissions.py` (never a new inline check), via
-`check_object_permissions`, which is what turns a failed check into a
-403 rather than silently leaking another patient's data.
+Los permisos a nivel de objeto siempre pasan por las clases ya existentes
+`EsCuidadorPrincipal` / `EsCuidadorDelPaciente` de `api_permissions.py`
+(nunca una comprobación nueva metida a mano aquí), llamando a
+`check_object_permissions` -- es justo eso lo que convierte un permiso
+fallido en un 403 limpio en vez de, por error, dejar ver datos de otro
+paciente.
 """
 from django.contrib.auth import get_user_model
 from rest_framework import status
@@ -37,14 +39,14 @@ User = get_user_model()
 
 
 class PacienteCreateView(APIView):
-    """POST /api/pacientes/ -- creates a brand-new `User` for the patient
-    being registered (a distinct person from the caller, e.g. an adult
-    child registering their elderly parent) and makes `request.user` --
-    the caller -- its principal caregiver.
+    """POST /api/pacientes/ -- da de alta al paciente con una cuenta
+    `User` nueva (una persona distinta de quien hace la petición, por
+    ejemplo un hijo dando de alta a su madre) y convierte a quien hace la
+    petición en su cuidador principal.
 
-    `Paciente.usuario` is never `request.user`: see
-    `PacienteCreateSerializer` for why, and `permissions.puede_registrar`
-    for the autonomy-gating bug this separation keeps alive.
+    `Paciente.usuario` nunca es `request.user` -- ver el porqué en
+    `PacienteCreateSerializer` y en `permissions.puede_registrar`, que es
+    donde esa separación evita que se salte el control de autonomía.
     """
 
     permission_classes = [IsAuthenticated]
@@ -174,8 +176,8 @@ class RelacionRevocarView(APIView):
 
     def patch(self, request, pk):
         relacion = get_object_or_404(RelacionCuidado, pk=pk)
-        # The permission class checks against the Paciente, not the
-        # RelacionCuidado -- resolve it explicitly.
+        # EsCuidadorPrincipal comprueba sobre un Paciente, no sobre una
+        # RelacionCuidado -- por eso se resuelve el paciente a mano aquí.
         self.check_object_permissions(request, relacion.paciente)
 
         try:

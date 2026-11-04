@@ -1,8 +1,8 @@
-"""URL routes for the pacientes app's server-rendered templates.
+"""Rutas de las plantillas (server-rendered) de la app pacientes.
 
-Included directly by `config.urls` (mounted at `/pacientes/`) -- a
-SEPARATE include from `urls_api.py`, which is mounted under `/api/`.
-Do not merge the two.
+Se incluyen directamente desde `config.urls` (montadas en `/pacientes/`)
+-- un include SEPARADO del de `urls_api.py`, que va bajo `/api/`. No hay
+que mezclar los dos.
 """
 from django.urls import path
 

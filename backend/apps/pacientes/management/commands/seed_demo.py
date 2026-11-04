@@ -1,24 +1,27 @@
-"""`python manage.py seed_demo` -- populates the database with demo data.
+"""`python manage.py seed_demo` -- rellena la base de datos con datos de
+demostración.
 
-This is what satisfies the guide's "datos de ejemplo y usuarios de prueba
-por rol" requirement: it must work against the public deployment so a
-grader can log in and see a realistic, already-in-progress household
-without having to click through the app first.
+Esto es lo que cumple el requisito de la guía de "datos de ejemplo y
+usuarios de prueba por rol": tiene que funcionar también contra el
+despliegue público, para que quien lo revise pueda entrar directamente y
+ver un hogar realista ya en marcha, sin tener que ir creando cosas a mano
+primero.
 
-Creates two patients -- one `puede_autogestionarse=True`, one `False` --
-each with a principal and a secondary caregiver (Task 9's ruling: a
-patient's `User` is always distinct from either caregiver's `User`, so
-caregivers are created first, then the patient's own account, then the
-`RelacionCuidado` links -- the same order `PacienteCreateView` and
-`PacienteCuidadoresView` use). Each patient gets realistic medications
-and schedules, a week of dose history with some gaps (perfect adherence
-would make for a boring demo), a couple of notes, and an upcoming
-appointment.
+Crea dos pacientes -- uno con `puede_autogestionarse=True` y otro con
+`False` --, cada uno con un cuidador principal y uno secundario (la regla
+de que la cuenta del paciente es siempre distinta de la de cualquier
+cuidador: por eso aquí se crean primero los cuidadores, luego la cuenta
+propia del paciente, y al final los enlaces de `RelacionCuidado` -- el
+mismo orden que siguen `PacienteCreateView` y `PacienteCuidadoresView`).
+Cada paciente recibe medicación y horarios realistas, una semana de
+historial de tomas con algún hueco (una adherencia perfecta haría que la
+demo pareciese de mentira), un par de notas y una cita próxima.
 
-Idempotent: every row is created with `get_or_create`, keyed on the
-same natural identifiers each run, so running this command twice (e.g.
-because a deploy hook reruns it) reuses the existing rows instead of
-crashing on a unique-constraint violation or duplicating data.
+Es idempotente: cada fila se crea con `get_or_create` usando las mismas
+claves naturales en cada ejecución, así que lanzar el comando dos veces
+(por ejemplo, porque el script de despliegue lo vuelve a ejecutar) reutiliza
+lo que ya existe en vez de fallar por una restricción de unicidad o
+duplicar datos.
 """
 import datetime
 
@@ -31,10 +34,11 @@ from apps.seguimiento.models import Cita, Horario, Medicacion, Nota, RegistroTom
 
 User = get_user_model()
 
-# One shared demo password for every test account. It is printed to
-# stdout (not hidden) because the whole point of these accounts is that
-# a grader can log in with them -- there is nothing secret about a demo
-# fixture's own password.
+# Una única contraseña de demo compartida por todas las cuentas de prueba.
+# Se imprime en pantalla a propósito (no se oculta) porque el objetivo de
+# estas cuentas es precisamente que cualquiera pueda entrar con ellas para
+# revisar el proyecto -- no tiene sentido esconder la contraseña de unos
+# datos que son de mentira.
 DEMO_PASSWORD = "CuidadoDemo2026!"
 
 
@@ -128,12 +132,13 @@ class Command(BaseCommand):
         cita_dias_desde_hoy,
         registrado_por_paciente,
     ):
-        """Create one patient with both caregivers and demo history.
+        """Crea un paciente completo con sus dos cuidadores e historial.
 
-        Mirrors the creation order `PacienteCreateView` /
-        `PacienteCuidadoresView` use: caregiver `User`s first, then the
-        patient's own `User` (always distinct -- Task 9), then the
-        `Paciente` row, then the `RelacionCuidado` links.
+        Sigue el mismo orden de creación que `PacienteCreateView` /
+        `PacienteCuidadoresView`: primero los `User` de los cuidadores,
+        luego el `User` propio del paciente (siempre distinto de los
+        anteriores), después la fila de `Paciente`, y al final los
+        enlaces de `RelacionCuidado`.
         """
         principal_user = self._get_or_create_user(principal_username)
         secundario_user = self._get_or_create_user(secundario_username)
@@ -179,10 +184,11 @@ class Command(BaseCommand):
                 horario, _ = Horario.objects.get_or_create(medicacion=medicacion, hora=hora)
                 horarios.append(horario)
 
-        # A week of history (yesterday back through 7 days ago -- never
-        # today, so there is always at least one pending dose to show on
-        # the panel). Not perfect adherence: every 3rd day across every
-        # 4th horario is logged as missed, so the demo shows real gaps.
+        # Una semana de historial (desde ayer hasta hace 7 días -- nunca
+        # hoy, para que siempre quede al menos una toma pendiente que
+        # mostrar en el panel). La adherencia no es perfecta a propósito:
+        # cada 3 días, en horarios alternos, se marca como no tomada, así
+        # la demo enseña huecos reales en vez de un historial de mentira.
         registrador_cuidador = principal_user
         for dias_atras in range(1, 8):
             fecha = timezone.localdate() - datetime.timedelta(days=dias_atras)

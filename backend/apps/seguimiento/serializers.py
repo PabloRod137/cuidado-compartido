@@ -1,8 +1,10 @@
-"""DRF serializers for the seguimiento app (Medicacion/Horario parts).
+"""Serializers de DRF para la app seguimiento (la parte de
+Medicacion/Horario, Nota y Cita).
 
-These only shape request/response data. Permission checks live in
-`views_api.py` (object-level permission classes reused from
-`apps.pacientes.api_permissions`, never duplicated here).
+Estos serializers solo dan forma a los datos de entrada/salida. Los
+permisos (quién puede hacer qué) viven en `views_api.py`, reutilizando
+las clases de `apps.pacientes.api_permissions` — nunca se duplica esa
+lógica aquí.
 """
 from django.db import transaction
 from rest_framework import serializers
@@ -11,7 +13,8 @@ from apps.seguimiento.models import Cita, Horario, Medicacion, Nota, RegistroTom
 
 
 class HorarioSerializer(serializers.ModelSerializer):
-    """Nested read/write shape for a `Horario` of a `Medicacion`."""
+    """Forma anidada de lectura/escritura de un `Horario` dentro de una
+    `Medicacion`."""
 
     class Meta:
         model = Horario
@@ -20,15 +23,17 @@ class HorarioSerializer(serializers.ModelSerializer):
 
 
 class MedicacionSerializer(serializers.ModelSerializer):
-    """Read/write shape for `Medicacion`, with `Horario` nested and
-    writable (create and replace-on-update).
+    """Forma de lectura/escritura de `Medicacion`, con `Horario` anidado
+    y escribible (al crear se crean también sus horarios; al editar se
+    reemplazan todos).
 
-    `paciente` is read-only here: the view resolves it from the URL
-    (`/api/pacientes/<id>/medicacion/`) and passes it into `save()`, the
-    same way `PacienteCreateSerializer` keeps `usuario` out of the
-    writable body -- never trusted from client input, to avoid a caller
-    smuggling a different patient id into the request body than the one
-    in the URL/permission check.
+    `paciente` es de solo lectura aquí a propósito: la vista lo saca de
+    la URL (`/api/pacientes/<id>/medicacion/`) y lo pasa a `save()`, el
+    mismo truco que usa `PacienteCreateSerializer` para no fiarse nunca
+    del cuerpo de la petición. Si dejáramos que `paciente` viniera en el
+    body, alguien podría mandar un id de paciente distinto al de la URL
+    y colarse en los datos de otro paciente que no es el que pasó la
+    comprobación de permisos.
     """
 
     horarios = HorarioSerializer(many=True, required=False)
@@ -55,25 +60,29 @@ class MedicacionSerializer(serializers.ModelSerializer):
         return medicacion
 
     def update(self, instance, validated_data):
-        # Wrapped in a transaction: `instance.horarios.all().delete()`
-        # below can raise `ProtectedError` (a `Horario` with
-        # `RegistroToma` history is protected from deletion) partway
-        # through this method. Without this, the `dosis`/`farmaco`/etc.
-        # field changes already applied by `instance.save()` would
-        # commit even though the horarios replacement failed, leaving a
-        # half-applied update. The view (never this serializer) is
-        # responsible for catching `ProtectedError` and turning it into
-        # a clean response -- it propagates out of this `atomic()` block
-        # untouched, rolling back everything done here.
+        # Todo esto va dentro de una transacción porque
+        # `instance.horarios.all().delete()` de ahí abajo puede lanzar
+        # `ProtectedError` (un `Horario` con historial de tomas
+        # registradas no se puede borrar) a mitad de la función. Sin la
+        # transacción, los cambios de `dosis`/`farmaco`/etc. que ya
+        # había aplicado `instance.save()` se quedarían guardados aunque
+        # el reemplazo de horarios fallara después — una actualización a
+        # medias, con el formulario diciendo "error" pero parte de los
+        # datos ya cambiados. La vista (nunca este serializer) es quien
+        # se encarga de capturar ese `ProtectedError` y devolver una
+        # respuesta decente al usuario; aquí simplemente dejamos que se
+        # propague fuera del bloque `atomic()`, que deshace todo lo
+        # hecho dentro.
         with transaction.atomic():
             horarios_data = validated_data.pop("horarios", None)
             for attr, value in validated_data.items():
                 setattr(instance, attr, value)
             instance.save()
             if horarios_data is not None:
-                # Replace-all: simplest semantics for a nested writable
-                # collection with no stable client-supplied identity to
-                # match existing rows against.
+                # Reemplazo total: es la forma más simple de manejar una
+                # colección anidada escribible cuando el cliente no manda
+                # ningún identificador estable con el que emparejar
+                # "esta fila ya existía" contra "esta es nueva".
                 instance.horarios.all().delete()
                 for horario_data in horarios_data:
                     Horario.objects.create(medicacion=instance, **horario_data)
@@ -81,10 +90,11 @@ class MedicacionSerializer(serializers.ModelSerializer):
 
 
 class RegistroTomaSerializer(serializers.ModelSerializer):
-    """Read-only response shape for a `RegistroToma` created by
-    `POST /api/horarios/<id>/registrar/`. The request body takes no
-    fields -- `horario`, `fecha` and `registrado_por` are all derived
-    server-side by the view (see `views_api.RegistrarTomaView`)."""
+    """Forma de respuesta, solo lectura, de un `RegistroToma` creado por
+    `POST /api/horarios/<id>/registrar/`. El cuerpo de la petición no
+    lleva ningún campo -- `horario`, `fecha` y `registrado_por` los
+    calcula el servidor (ver `views_api.RegistrarTomaView`), nunca se
+    aceptan desde el cliente."""
 
     class Meta:
         model = RegistroToma
@@ -93,16 +103,17 @@ class RegistroTomaSerializer(serializers.ModelSerializer):
 
 
 class NotaSerializer(serializers.ModelSerializer):
-    """Read/create shape for `Nota`.
+    """Forma de lectura/creación de `Nota`.
 
-    `Nota` is intentionally immutable at the API level: there is no
-    update endpoint anywhere (enforced by the absence of a route in
-    `urls_api.py`, not by a read-only field here -- see that module's
-    docstring). This serializer only ever backs `GET`/`POST
-    /api/pacientes/<id>/notas/`. `paciente` and `autor` are read-only:
-    the view resolves `paciente` from the URL and `autor` from
-    `request.user`, the same pattern as `MedicacionSerializer` keeps
-    `paciente` out of the writable body.
+    `Nota` es inmutable a nivel de API a propósito: no existe ningún
+    endpoint para editarla (eso se garantiza porque esa ruta
+    simplemente no existe en `urls_api.py`, no marcando el campo como
+    solo lectura aquí -- mira el docstring de ese módulo). Este
+    serializer solo sirve para `GET`/`POST
+    /api/pacientes/<id>/notas/`. `paciente` y `autor` son de solo
+    lectura: la vista saca `paciente` de la URL y `autor` de
+    `request.user`, el mismo patrón que usa `MedicacionSerializer` para
+    no fiarse del cuerpo de la petición.
     """
 
     class Meta:
@@ -112,12 +123,12 @@ class NotaSerializer(serializers.ModelSerializer):
 
 
 class CitaSerializer(serializers.ModelSerializer):
-    """Read/write shape for `Cita`.
+    """Forma de lectura/escritura de `Cita`.
 
-    `paciente` is read-only here, same pattern as `MedicacionSerializer`
-    and `NotaSerializer`: the view resolves it from the URL
-    (`/api/pacientes/<id>/citas/`) and passes it into `save()`, never
-    trusted from client input.
+    `paciente` es de solo lectura aquí, mismo patrón que
+    `MedicacionSerializer` y `NotaSerializer`: la vista lo saca de la
+    URL (`/api/pacientes/<id>/citas/`) y lo pasa a `save()`, nunca se
+    acepta desde el cliente.
     """
 
     class Meta:

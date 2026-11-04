@@ -2,13 +2,17 @@ import { useEffect, useState } from "react";
 import "./Panel.css";
 import { getPanel, registrarToma } from "./api.js";
 
-// Renders the four sections of GET /api/pacientes/<id>/panel/
-// (apps.panel.views_api.PanelDiaView): tomas pendientes (with a
-// register button per row), adherencia_7_dias, proxima_cita and
-// notas_recientes. The only write action is registering a pending toma,
-// which optimistically removes it from the list on success and leaves
-// it in place with an inline error message on failure.
+// Pinta las cuatro secciones de GET /api/pacientes/<id>/panel/
+// (apps.panel.views_api.PanelDiaView): tomas pendientes (con un botón
+// de registrar por fila), adherencia_7_dias, proxima_cita y
+// notas_recientes. La única acción que escribe algo es registrar una
+// toma pendiente, que quita la fila de la lista al instante si sale
+// bien y la deja puesta con un mensaje de error si falla.
 
+// `fecha_hora` llega como string ISO desde el backend. new Date() de un
+// string raro devuelve un "Invalid Date" en vez de lanzar un error, así
+// que comprobamos getTime() a mano y, si no es una fecha válida,
+// enseñamos el string tal cual en vez de "Invalid Date" en pantalla.
 function formatFechaHora(fechaHora) {
   const parsed = new Date(fechaHora);
   if (Number.isNaN(parsed.getTime())) {
@@ -17,12 +21,87 @@ function formatFechaHora(fechaHora) {
   return parsed.toLocaleString();
 }
 
+function TomasPendientes({ tomas, tomaErrors, onRegistrar }) {
+  return (
+    <section aria-labelledby="tomas-pendientes-heading">
+      <h2 id="tomas-pendientes-heading">Tomas pendientes</h2>
+      {tomas.length === 0 ? (
+        <p>Sin tomas pendientes.</p>
+      ) : (
+        <ul>
+          {tomas.map((toma) => (
+            <li key={toma.horario_id}>
+              <div>
+                <span>
+                  {toma.hora} - {toma.farmaco}
+                </span>
+                {tomaErrors[toma.horario_id] && (
+                  <p className="toma-error">{tomaErrors[toma.horario_id]}</p>
+                )}
+              </div>
+              <button type="button" onClick={() => onRegistrar(toma.horario_id)}>
+                Registrar
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Adherencia({ valor }) {
+  return (
+    <section aria-labelledby="adherencia-heading">
+      <h2 id="adherencia-heading">Adherencia (ultimos 7 dias)</h2>
+      <p className="adherencia-valor">{valor}%</p>
+    </section>
+  );
+}
+
+function ProximaCita({ cita }) {
+  return (
+    <section aria-labelledby="proxima-cita-heading">
+      <h2 id="proxima-cita-heading">Proxima cita</h2>
+      {cita ? (
+        <p>
+          {cita.motivo} - {formatFechaHora(cita.fecha_hora)}
+          {cita.lugar ? ` - ${cita.lugar}` : ""}
+        </p>
+      ) : (
+        <p>Ninguna.</p>
+      )}
+    </section>
+  );
+}
+
+function NotasRecientes({ notas }) {
+  return (
+    <section aria-labelledby="notas-recientes-heading">
+      <h2 id="notas-recientes-heading">Notas recientes</h2>
+      {notas.length === 0 ? (
+        <p>Sin notas recientes.</p>
+      ) : (
+        <ul>
+          {notas.map((nota) => (
+            <li key={nota.id}>{nota.texto}</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export default function Panel({ pacienteId }) {
   const [panel, setPanel] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [tomaErrors, setTomaErrors] = useState({});
 
   useEffect(() => {
+    // `cancelled` evita el típico warning de React "no actualices el
+    // estado de un componente que ya se ha desmontado": si el usuario
+    // navega fuera del panel antes de que responda el fetch, el cleanup
+    // de abajo lo pone a true y el .then/.catch ya no tocan el estado.
     let cancelled = false;
 
     getPanel(pacienteId)
@@ -43,6 +122,9 @@ export default function Panel({ pacienteId }) {
   }, [pacienteId]);
 
   async function handleRegistrar(horarioId) {
+    // Si ya había un error de un intento anterior para esta misma toma,
+    // lo limpiamos antes de reintentar -- así, si vuelve a fallar, el
+    // usuario ve el mensaje nuevo y no uno viejo que ya no aplica.
     setTomaErrors((prev) => {
       if (!(horarioId in prev)) return prev;
       const next = { ...prev };
@@ -51,10 +133,17 @@ export default function Panel({ pacienteId }) {
     });
 
     try {
+      // api.registrarToma() no lanza error por un 4xx/5xx a propósito
+      // (fetch solo rechaza la promesa por fallos de red), así que aquí
+      // es donde comprobamos response.ok y decidimos que fue un fallo.
       const response = await registrarToma(horarioId);
       if (!response.ok) {
         throw new Error(`registrarToma failed: ${response.status}`);
       }
+      // Actualización optimista: quitamos la toma de la lista en vez de
+      // volver a pedir todo el panel. Es una sola toma, el servidor ya
+      // confirmó que se guardó bien, y así la pantalla responde al
+      // instante sin un segundo viaje de red.
       setPanel((prev) => ({
         ...prev,
         tomas_pendientes: prev.tomas_pendientes.filter(
@@ -79,63 +168,14 @@ export default function Panel({ pacienteId }) {
 
   return (
     <div className="panel">
-      <section aria-labelledby="tomas-pendientes-heading">
-        <h2 id="tomas-pendientes-heading">Tomas pendientes</h2>
-        {panel.tomas_pendientes.length === 0 ? (
-          <p>Sin tomas pendientes.</p>
-        ) : (
-          <ul>
-            {panel.tomas_pendientes.map((toma) => (
-              <li key={toma.horario_id}>
-                <div>
-                  <span>
-                    {toma.hora} - {toma.farmaco}
-                  </span>
-                  {tomaErrors[toma.horario_id] && (
-                    <p className="toma-error">{tomaErrors[toma.horario_id]}</p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => handleRegistrar(toma.horario_id)}
-                >
-                  Registrar
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section aria-labelledby="adherencia-heading">
-        <h2 id="adherencia-heading">Adherencia (ultimos 7 dias)</h2>
-        <p className="adherencia-valor">{panel.adherencia_7_dias}%</p>
-      </section>
-
-      <section aria-labelledby="proxima-cita-heading">
-        <h2 id="proxima-cita-heading">Proxima cita</h2>
-        {panel.proxima_cita ? (
-          <p>
-            {panel.proxima_cita.motivo} - {formatFechaHora(panel.proxima_cita.fecha_hora)}
-            {panel.proxima_cita.lugar ? ` - ${panel.proxima_cita.lugar}` : ""}
-          </p>
-        ) : (
-          <p>Ninguna.</p>
-        )}
-      </section>
-
-      <section aria-labelledby="notas-recientes-heading">
-        <h2 id="notas-recientes-heading">Notas recientes</h2>
-        {panel.notas_recientes.length === 0 ? (
-          <p>Sin notas recientes.</p>
-        ) : (
-          <ul>
-            {panel.notas_recientes.map((nota) => (
-              <li key={nota.id}>{nota.texto}</li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <TomasPendientes
+        tomas={panel.tomas_pendientes}
+        tomaErrors={tomaErrors}
+        onRegistrar={handleRegistrar}
+      />
+      <Adherencia valor={panel.adherencia_7_dias} />
+      <ProximaCita cita={panel.proxima_cita} />
+      <NotasRecientes notas={panel.notas_recientes} />
     </div>
   );
 }

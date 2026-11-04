@@ -1,11 +1,12 @@
-"""Django forms for the pacientes app's server-rendered templates.
+"""Formularios de Django para las plantillas de la app pacientes.
 
-These are the "formularios validados" the grading guide asks for,
-independent of the React panel and of the DRF API in ``serializers.py``
-(Task 9). Validation here mirrors that module's rules -- same
-uniqueness and length checks -- since both surfaces front the same
-domain operations. Permission checks and model mutations stay in
-``views.py``; these forms only validate shape.
+Son los "formularios validados" que pide la guía del máster,
+independientes del panel de React y de la API de DRF en
+``serializers.py``. La validación aquí refleja las mismas reglas que
+ese módulo -- mismas comprobaciones de longitud y de nombre único --
+porque las dos superficies acaban haciendo las mismas operaciones sobre
+el dominio. Los permisos y los cambios en el modelo se quedan en
+``views.py``; estos formularios solo validan la forma de los datos.
 """
 from django import forms
 from django.contrib.auth import get_user_model
@@ -15,14 +16,23 @@ from apps.pacientes.models import Paciente
 User = get_user_model()
 
 
-class PacienteCreateForm(forms.ModelForm):
-    """Registers a new patient plus a brand-new ``User`` for them to log
-    in with.
+def _validar_username_disponible(username):
+    """Comparte la comprobación de "nombre de usuario libre" entre
+    `PacienteCreateForm` y `CuidadorInviteForm`, que dan de alta cuentas
+    nuevas por dos caminos distintos con la misma regla."""
+    if User.objects.filter(username=username).exists():
+        raise forms.ValidationError("Ya existe un usuario con ese nombre.")
+    return username
 
-    The patient is a distinct person from the submitting principal (see
-    Task 9's ``PacienteCreateSerializer``), so this form always collects
-    separate login credentials for the patient -- never reuses the
-    submitter's own account.
+
+class PacienteCreateForm(forms.ModelForm):
+    """Da de alta a un paciente nuevo junto con un ``User`` recién creado
+    con el que podrá iniciar sesión.
+
+    El paciente es una persona distinta del principal que rellena el
+    formulario (ver ``PacienteCreateSerializer`` en la API), así que
+    siempre se piden credenciales de acceso aparte para el paciente --
+    nunca se reutiliza la cuenta de quien lo está dando de alta.
     """
 
     username = forms.CharField(max_length=150, label="Usuario del paciente")
@@ -50,28 +60,23 @@ class PacienteCreateForm(forms.ModelForm):
     ]
 
     def clean_username(self):
-        username = self.cleaned_data["username"]
-        if User.objects.filter(username=username).exists():
-            raise forms.ValidationError("Ya existe un usuario con ese nombre.")
-        return username
+        return _validar_username_disponible(self.cleaned_data["username"])
 
 
 class CuidadorInviteForm(forms.Form):
-    """Invites a secondary caregiver: creates their own ``User`` account
-    (mirrors ``InvitarCuidadorSerializer``)."""
+    """Invita a un cuidador secundario: crea su propia cuenta ``User``
+    (equivalente en plantilla de ``InvitarCuidadorSerializer``)."""
 
     username = forms.CharField(max_length=150, label="Usuario del cuidador")
     password = forms.CharField(min_length=8, widget=forms.PasswordInput, label="Contraseña")
 
     def clean_username(self):
-        username = self.cleaned_data["username"]
-        if User.objects.filter(username=username).exists():
-            raise forms.ValidationError("Ya existe un usuario con ese nombre.")
-        return username
+        return _validar_username_disponible(self.cleaned_data["username"])
 
 
 class AutonomiaForm(forms.Form):
-    """Mirrors ``AutonomiaSerializer``: a single boolean field."""
+    """Equivalente en plantilla de ``AutonomiaSerializer``: un único
+    campo booleano."""
 
     puede_autogestionarse = forms.BooleanField(
         required=False, label="El paciente puede autogestionarse"

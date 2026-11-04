@@ -1,9 +1,26 @@
 from django.conf import settings
 from django.db import models
 
+# Convención de todo el proyecto: las relaciones que guardan "quién hizo
+# qué" (cuidador, paciente, autor de una nota, etc.) siempre usan
+# on_delete=PROTECT, nunca CASCADE. Con CASCADE, dar de baja una cuenta
+# borraría en cadena su historial de tomas, notas y auditoría — justo lo
+# que no queremos en una app pensada para llevar un registro fiable. Por
+# eso las cuentas se desactivan (is_active=False) pero nunca se eliminan.
+
 
 class Paciente(models.Model):
-    """A patient being cared for, linked to their own login account."""
+    """La persona que recibe los cuidados, con su propia cuenta de acceso.
+
+    `usuario` SIEMPRE es una cuenta distinta de la del cuidador que da de
+    alta al paciente (ver `PacienteCreateView`/`PacienteCreateSerializer`,
+    que crean un `User` nuevo a propósito). Si alguna vez se reutilizara la
+    cuenta del propio cuidador como `usuario` del paciente, ese cuidador
+    pasaría a ser "cuidador de sí mismo" y `es_cuidador()` le daría acceso
+    completo sin pasar por `puede_autogestionarse` — es decir, se saltaría
+    el control de autonomía sin que nadie lo note. Por eso el formulario y
+    el endpoint de alta exigen credenciales nuevas para el paciente.
+    """
 
     usuario = models.OneToOneField(
         settings.AUTH_USER_MODEL,
@@ -21,7 +38,13 @@ class Paciente(models.Model):
 
 
 class RelacionCuidado(models.Model):
-    """Grants a caregiver (User) access to a patient's record."""
+    """Da acceso a un cuidador (`User`) sobre la ficha de un paciente.
+
+    A propósito NO hay restricción de que solo pueda haber un cuidador
+    `PRINCIPAL` por paciente: en la vida real suele haber varios hermanos
+    o familiares compartiendo esa responsabilidad a partes iguales, así
+    que el modelo lo permite sin problema.
+    """
 
     class Rol(models.TextChoices):
         PRINCIPAL = "principal", "Principal"
@@ -46,9 +69,13 @@ class RelacionCuidado(models.Model):
 
 
 class LogAuditoria(models.Model):
-    """Append-only record of a sensitive action taken on a patient's record.
+    """Registro de auditoría de las acciones sensibles sobre un paciente.
 
-    Rows are created only through `permissions.registrar_auditoria`.
+    Solo se escribe desde `permissions.registrar_auditoria` — nunca se crea
+    una fila "a mano" desde una vista. Es de solo lectura por diseño: no
+    hay ningún endpoint que permita editar o borrar un registro ya creado,
+    porque el valor de una auditoría está precisamente en que nadie pueda
+    manipularla después de los hechos.
     """
 
     class Accion(models.TextChoices):

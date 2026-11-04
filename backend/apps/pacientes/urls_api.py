@@ -1,4 +1,4 @@
-"""URL routes for the pacientes app's API, included under `/api/` by
+"""Rutas de la API de la app pacientes, incluidas bajo `/api/` desde
 `config.urls`."""
 from django.urls import path
 

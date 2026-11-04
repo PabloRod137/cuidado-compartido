@@ -1,10 +1,10 @@
-"""Django forms for the seguimiento app's server-rendered templates.
+"""Formularios de Django para las plantillas de la app seguimiento.
 
-These are the "formularios validados" the grading guide asks for,
-independent of the React panel and of the DRF API in ``serializers.py``
-(Tasks 10-13). Permission checks and model mutations stay in
-``views.py``; these forms only validate shape -- same discipline as
-``apps.pacientes.forms``.
+Son los "formularios validados" que pide la guía del máster,
+independientes del panel de React y de la API de DRF
+(``serializers.py``). Los permisos y los cambios sobre los modelos se
+quedan en ``views.py``; estos formularios solo validan la forma de los
+datos -- mismo criterio que ``apps.pacientes.forms``.
 """
 from django import forms
 
@@ -12,9 +12,10 @@ from apps.seguimiento.models import Cita, Horario, Medicacion, Nota
 
 
 class MedicacionForm(forms.ModelForm):
-    """Mirrors ``MedicacionSerializer``'s own fields. ``paciente`` is set
-    by the view from the URL, never trusted from client input (same
-    pattern as the API serializer)."""
+    """Calca los mismos campos que ``MedicacionSerializer``.
+    ``paciente`` lo pone la vista a partir de la URL, nunca se fía del
+    dato que venga del cliente (mismo patrón que el serializer de la
+    API)."""
 
     class Meta:
         model = Medicacion
@@ -42,10 +43,10 @@ HorarioFormSet = forms.inlineformset_factory(
 
 
 class NotaForm(forms.ModelForm):
-    """Create-only: mirrors ``NotaSerializer``'s writable field. There is
-    intentionally no form for editing a ``Nota`` anywhere in this module
-    -- ``texto`` is immutable once created (see ``models.Nota``'s
-    docstring)."""
+    """Solo para crear: calca el único campo escribible de
+    ``NotaSerializer``. A propósito no hay ningún formulario para
+    editar una ``Nota`` en todo este módulo -- ``texto`` es inmutable
+    una vez creada (ver el docstring de ``models.Nota``)."""
 
     class Meta:
         model = Nota
@@ -54,8 +55,9 @@ class NotaForm(forms.ModelForm):
 
 
 class CitaForm(forms.ModelForm):
-    """Mirrors ``CitaSerializer``'s own fields. ``paciente`` is set by
-    the view from the URL, never trusted from client input."""
+    """Calca los mismos campos que ``CitaSerializer``. ``paciente`` lo
+    pone la vista a partir de la URL, nunca se fía del dato que venga
+    del cliente."""
 
     class Meta:
         model = Cita

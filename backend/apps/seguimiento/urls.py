@@ -1,12 +1,12 @@
-"""URL routes for the seguimiento app's server-rendered templates.
+"""Rutas de las plantillas de Django de la app seguimiento.
 
-Included directly by `config.urls` -- a SEPARATE include from
-`urls_api.py`, which is mounted under `/api/`. Do not merge the two.
-Route shapes mirror `apps.pacientes.urls`'s conventions: nested under
-`/pacientes/<id>/...` for actions keyed by patient, and a flat
-`/<recurso>/<id>/...` for actions keyed by the sub-object itself
-(mirroring `urls_api.py`'s own split between
-`/pacientes/<id>/medicacion/` and `/medicacion/<id>/`).
+Se incluyen directamente desde `config.urls` -- un include SEPARADO del
+de `urls_api.py`, que se monta bajo `/api/`. No mezclar los dos. La
+forma de las rutas sigue el mismo criterio que `apps.pacientes.urls`:
+anidadas bajo `/pacientes/<id>/...` para acciones que dependen del
+paciente, y planas `/<recurso>/<id>/...` para acciones sobre el propio
+sub-objeto (el mismo reparto que ya usa `urls_api.py` entre
+`/pacientes/<id>/medicacion/` y `/medicacion/<id>/`).
 """
 from django.urls import path
 

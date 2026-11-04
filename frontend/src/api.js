@@ -3,6 +3,10 @@
 // auth the server-rendered pages use -- there is no separate token/JWT
 // auth in this project (see backend/config/settings/base.py).
 
+// Django manda el token CSRF como cookie legible por JS (no es
+// httpOnly), así que lo sacamos de document.cookie en vez de pedirlo
+// por una llamada aparte. Hay que mandarlo de vuelta en cada POST en
+// la cabecera X-CSRFToken o Django lo rechaza con un 403.
 export function getCsrfToken() {
   return document.cookie
     .split("; ")
@@ -27,6 +31,12 @@ export async function getPanel(pacienteId) {
 
 // POST /api/horarios/<horarioId>/registrar/
 // (apps.seguimiento.views_api, name="horario-registrar-toma")
+//
+// A propósito NO comprobamos response.ok aquí ni lanzamos un error: esa
+// decisión se la dejamos a quien llame (Panel.jsx), porque un 400 (p.
+// ej. "ya se había registrado esta toma hoy") no es lo mismo que un
+// fallo de red, y el componente quiere poder distinguirlos y mostrar
+// cada caso de forma distinta.
 export async function registrarToma(horarioId) {
   return fetch(`/api/horarios/${horarioId}/registrar/`, {
     method: "POST",

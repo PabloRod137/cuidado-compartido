@@ -1,9 +1,10 @@
-"""DRF serializers for the pacientes app.
+"""Serializers de DRF para la app pacientes.
 
-These only shape request/response data. Permission checks and audit-log
-writes live in `views_api.py` (object-level permission classes from
-`api_permissions.py`, and `registrar_auditoria` from `permissions.py`),
-not here.
+Solo dan forma a los datos de entrada/salida. Los permisos y la escritura
+en el log de auditoría viven en `views_api.py` (las clases de
+`api_permissions.py` y `registrar_auditoria` de `permissions.py`), no
+aquí -- un serializer no decide quién puede hacer qué, solo qué pinta
+tienen los datos.
 """
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
@@ -13,9 +14,22 @@ from apps.pacientes.models import LogAuditoria, Paciente, RelacionCuidado
 User = get_user_model()
 
 
+def _validar_username_disponible(value):
+    """Comprueba que no exista ya un User con ese username.
+
+    Función compartida por `PacienteCreateSerializer` e
+    `InvitarCuidadorSerializer`, que dan de alta cuentas nuevas por dos
+    vías distintas pero con la misma regla -- así no hay que mantener la
+    misma comprobación duplicada en dos sitios.
+    """
+    if User.objects.filter(username=value).exists():
+        raise serializers.ValidationError("Ya existe un usuario con ese nombre.")
+    return value
+
+
 class PacienteSerializer(serializers.ModelSerializer):
-    """Read shape for a `Paciente` (GET detail, and the created-object
-    response for POST /api/pacientes/)."""
+    """Forma de lectura de un `Paciente` (GET detalle, y la respuesta del
+    objeto creado en POST /api/pacientes/)."""
 
     class Meta:
         model = Paciente
@@ -31,17 +45,18 @@ class PacienteSerializer(serializers.ModelSerializer):
 
 
 class PacienteCreateSerializer(serializers.ModelSerializer):
-    """Write shape for POST /api/pacientes/.
+    """Forma de escritura de POST /api/pacientes/.
 
-    The patient being registered is a distinct person from the caregiver
-    submitting the request (e.g. an adult child registering their elderly
-    parent), so this creates a brand-new `User` for the patient themself
-    -- the same pattern `InvitarCuidadorSerializer` uses for an invited
-    secondary caregiver. `usuario` is never taken from the request body
-    and is never `request.user`: the view creates this new `User` and
-    assigns it, then creates the principal `RelacionCuidado` with
-    `request.user` (the submitter) as the caregiver. `activo` is not
-    writable here either -- new patients are always active.
+    El paciente que se da de alta es una persona distinta del cuidador
+    que hace la petición (por ejemplo, un hijo dando de alta a su madre),
+    así que aquí se crea una cuenta `User` completamente nueva para el
+    paciente -- el mismo patrón que `InvitarCuidadorSerializer` usa para
+    un cuidador secundario invitado. `usuario` nunca sale del cuerpo de
+    la petición ni es nunca `request.user`: la vista crea este `User`
+    nuevo, lo asigna, y después crea la `RelacionCuidado` principal con
+    `request.user` (quien hace la petición) como cuidador. `activo`
+    tampoco es escribible aquí -- un paciente recién creado siempre
+    empieza activo.
     """
 
     username = serializers.CharField(max_length=150, write_only=True)
@@ -61,9 +76,7 @@ class PacienteCreateSerializer(serializers.ModelSerializer):
         read_only_fields = ["id"]
 
     def validate_username(self, value):
-        if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError("Ya existe un usuario con ese nombre.")
-        return value
+        return _validar_username_disponible(value)
 
 
 class RelacionCuidadoSerializer(serializers.ModelSerializer):
@@ -84,20 +97,20 @@ class RelacionCuidadoSerializer(serializers.ModelSerializer):
 
 
 class InvitarCuidadorSerializer(serializers.Serializer):
-    """Write shape for POST /api/pacientes/<id>/cuidadores/.
+    """Forma de escritura de POST /api/pacientes/<id>/cuidadores/.
 
-    Creates the invited caregiver's own `User` account (this project has
-    no separate invitation/onboarding flow yet) alongside the secondary
-    `RelacionCuidado`.
+    Crea la cuenta `User` del cuidador invitado con una contraseña
+    provisional que el principal le pasa directamente -- el proyecto no
+    tiene (ni necesita) un flujo de invitación por email: depender de un
+    servidor de correo configurado correctamente es justo el tipo de cosa
+    que puede fallar el día de la defensa sin avisar.
     """
 
     username = serializers.CharField(max_length=150)
     password = serializers.CharField(write_only=True, min_length=8)
 
     def validate_username(self, value):
-        if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError("Ya existe un usuario con ese nombre.")
-        return value
+        return _validar_username_disponible(value)
 
 
 class AutonomiaSerializer(serializers.Serializer):
@@ -105,7 +118,7 @@ class AutonomiaSerializer(serializers.Serializer):
 
 
 class LogAuditoriaSerializer(serializers.ModelSerializer):
-    """Read-only shape for GET /api/pacientes/<id>/auditoria/."""
+    """Forma de solo lectura de GET /api/pacientes/<id>/auditoria/."""
 
     actor_username = serializers.CharField(source="actor.username", read_only=True)
 

@@ -1,18 +1,21 @@
-"""API views for the seguimiento app (Medicacion/Horario parts).
+"""Vistas de la API para la app seguimiento (Medicacion/Horario,
+RegistroToma, Nota y Cita).
 
-Object-level permission checks always go through the existing
-`EsCuidadorDelPaciente` / `EsCuidadorPrincipal` classes from
-`apps.pacientes.api_permissions` (never a new inline check), via
-`check_object_permissions`, matching apps.pacientes' views_api.py.
+Las comprobaciones de permisos a nivel de objeto siempre pasan por las
+clases ya existentes `EsCuidadorDelPaciente` / `EsCuidadorPrincipal` de
+`apps.pacientes.api_permissions` (nunca se monta una comprobación nueva
+a mano aquí), llamando a `check_object_permissions` -- el mismo patrón
+que usa `apps.pacientes/views_api.py`.
 
-Per spec §5's permission matrix ("CRUD medicación/horarios"): create,
-update and delete are principal-only; GET (list/detail) is open to any
-active cuidador (principal or secundario) or the patient themself.
+Según la matriz de permisos del apartado 5 de la memoria ("CRUD
+medicación/horarios"): crear, editar y borrar es solo para el cuidador
+principal; el GET (listar/detalle) está abierto a cualquier cuidador
+activo (principal o secundario) o al propio paciente.
 
-`Cita`'s matrix differs (see `CitaListCreateView`/`CitaDetailView`):
-create/update/delete are open to any active cuidador, principal or
-secundario, via the `EsCuidadorActivo` permission class; the patient is
-restricted to GET.
+La matriz de `Cita` es distinta (mira `CitaListCreateView`/
+`CitaDetailView`): crear/editar/borrar está abierto a cualquier
+cuidador activo, principal o secundario, a través de la clase de
+permiso `EsCuidadorActivo`; el paciente se queda solo con el GET.
 """
 from django.core.exceptions import ValidationError
 from django.db.models import ProtectedError
@@ -43,8 +46,8 @@ from apps.seguimiento.serializers import (
 class MedicacionListCreateView(APIView):
     """GET/POST /api/pacientes/<id>/medicacion/
 
-    GET: any active cuidador of the patient, or the patient themself.
-    POST: principal cuidador only.
+    GET: cualquier cuidador activo del paciente, o el propio paciente.
+    POST: solo el cuidador principal.
     """
 
     def get_permissions(self):
@@ -74,7 +77,8 @@ class MedicacionListCreateView(APIView):
 
 
 class MedicacionDetailView(APIView):
-    """PATCH/DELETE /api/medicacion/<id>/ -- principal cuidador only."""
+    """PATCH/DELETE /api/medicacion/<id>/ -- solo el cuidador
+    principal."""
 
     permission_classes = [IsAuthenticated, EsCuidadorPrincipal]
 
@@ -89,11 +93,12 @@ class MedicacionDetailView(APIView):
         try:
             serializer.save()
         except ProtectedError:
-            # A `horarios` replace-all tried to delete a `Horario` that
-            # still has `RegistroToma` history attached -- rejected
-            # rather than silently dropped. `serializer.update()` wraps
-            # its work in a transaction, so none of this request's other
-            # field changes (e.g. `dosis`) were committed either.
+            # El reemplazo de `horarios` ha intentado borrar uno que
+            # todavía tiene historial de tomas registradas -- se
+            # rechaza en vez de dejarlo caer en silencio y perder ese
+            # historial. `serializer.update()` envuelve todo en una
+            # transacción, así que tampoco se ha guardado ningún otro
+            # cambio de este mismo request (por ejemplo, la `dosis`).
             return Response(
                 {
                     "detail": (
@@ -122,12 +127,13 @@ class MedicacionDetailView(APIView):
 class RegistrarTomaView(APIView):
     """POST /api/horarios/<id>/registrar/
 
-    Records that `horario`'s dose was taken today by the requesting
-    user. Allowed for any active cuidador of the patient, or the
-    patient themself when `puede_autogestionarse` -- the exact
-    `PuedeRegistrar` contract (Task 8), checked here against the
-    `Paciente` resolved from the `Horario` (`horario.medicacion.paciente`),
-    never a new inline check.
+    Registra que la toma de `horario` se ha hecho hoy, a nombre de
+    quien hace la petición. Permitido para cualquier cuidador activo
+    del paciente, o para el propio paciente cuando tiene
+    `puede_autogestionarse` -- exactamente el contrato de
+    `PuedeRegistrar`, comprobado aquí contra el `Paciente` que se saca
+    del `Horario` (`horario.medicacion.paciente`); nunca una
+    comprobación nueva hecha a mano.
     """
 
     permission_classes = [IsAuthenticated, PuedeRegistrar, PacienteActivo]
@@ -151,11 +157,11 @@ class RegistrarTomaView(APIView):
 class NotaListCreateView(APIView):
     """GET/POST /api/pacientes/<id>/notas/
 
-    GET: any active cuidador of the patient, or the patient themself
-    (soft-deleted notas are excluded).
-    POST: any active cuidador, or the patient themself when they may
-    self-manage -- the exact `PuedeRegistrar` contract (Task 8), same
-    rule as registering a toma.
+    GET: cualquier cuidador activo del paciente, o el propio paciente
+    (las notas dadas de baja lógica quedan excluidas).
+    POST: cualquier cuidador activo, o el propio paciente cuando puede
+    autogestionarse -- el mismo contrato de `PuedeRegistrar` que se usa
+    para registrar una toma.
     """
 
     def get_permissions(self):
@@ -181,15 +187,18 @@ class NotaListCreateView(APIView):
 
 
 class NotaEliminarView(APIView):
-    """PATCH /api/notas/<id>/eliminar/ -- the *only* mutation route for
-    `Nota`. Soft-deletes it (sets `eliminada=True`) and nothing else:
-    no request body field is read or applied, so there is no way to
-    smuggle a `texto` change through this action. Principal cuidador
-    only -- deliberately stricter than `PuedeRegistrar`'s create rule.
+    """PATCH /api/notas/<id>/eliminar/ -- la ÚNICA ruta que modifica una
+    `Nota`. Le hace una baja lógica (pone `eliminada=True`) y nada más:
+    no se lee ni se aplica ningún campo del cuerpo de la petición, así
+    que no hay forma de colar un cambio de `texto` por aquí. Solo el
+    cuidador principal -- a propósito más restrictivo que la regla de
+    creación de `PuedeRegistrar`.
 
-    There is intentionally no general update view/route for `Nota`
-    anywhere in this module or in `urls_api.py`: `texto` is immutable
-    once created, per the task brief's Review Focus.
+    No existe, a propósito, ninguna vista ni ruta general para editar
+    una `Nota`, ni en este módulo ni en `urls_api.py`: `texto` es
+    inmutable una vez creada. Esta es una de las garantías de
+    integridad más importantes del proyecto, así que si tocas algo de
+    notas, revisa que esto siga siendo cierto.
     """
 
     permission_classes = [IsAuthenticated, EsCuidadorPrincipal]
@@ -206,12 +215,13 @@ class NotaEliminarView(APIView):
 class CitaListCreateView(APIView):
     """GET/POST /api/pacientes/<id>/citas/
 
-    Per spec §5's permission matrix ("CRUD citas"): unlike medicación,
-    both principal and secundario cuidadores may create/edit/delete --
-    only the patient themself is read-only. POST uses `EsCuidadorActivo`
-    (any active cuidador, never the patient), not `EsCuidadorDelPaciente`
-    (which would also allow the patient) or `EsCuidadorPrincipal` (which
-    would wrongly exclude secundario).
+    Según la matriz de permisos del apartado 5 ("CRUD citas"): a
+    diferencia de medicación, aquí tanto el principal como el
+    secundario pueden crear/editar/borrar -- solo el propio paciente se
+    queda en solo lectura. El POST usa `EsCuidadorActivo` (cualquier
+    cuidador activo, nunca el paciente), no `EsCuidadorDelPaciente`
+    (que también dejaría pasar al paciente) ni `EsCuidadorPrincipal`
+    (que dejaría fuera, por error, al secundario).
     """
 
     def get_permissions(self):
@@ -237,8 +247,8 @@ class CitaListCreateView(APIView):
 
 
 class CitaDetailView(APIView):
-    """PATCH/DELETE /api/citas/<id>/ -- any active cuidador (principal or
-    secundario), never the patient themself."""
+    """PATCH/DELETE /api/citas/<id>/ -- cualquier cuidador activo
+    (principal o secundario), nunca el propio paciente."""
 
     permission_classes = [IsAuthenticated, EsCuidadorActivo]
 

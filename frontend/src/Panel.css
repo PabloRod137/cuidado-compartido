@@ -1,3 +1,8 @@
+/* Mismos colores que backend/apps/pacientes/templates/pacientes/base.html
+   (teal #0F6E56 / coral #D85A30 / bordes #CDE9DF). Están duplicados a
+   mano en vez de compartidos porque Django y Vite no comparten sistema
+   de CSS -- si cambias la paleta, cámbiala también en base.html. */
+
 .panel {
   display: flex;
   flex-direction: column;

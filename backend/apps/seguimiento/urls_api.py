@@ -1,5 +1,5 @@
-"""URL routes for the seguimiento app's API (Medicacion/Horario parts),
-included under `/api/` by `config.urls`."""
+"""Rutas de la API de la app seguimiento, incluidas bajo `/api/` desde
+`config.urls`."""
 from django.urls import path
 
 from apps.seguimiento import views_api

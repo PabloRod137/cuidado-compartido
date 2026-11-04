@@ -9,48 +9,24 @@ avoids WeasyPrint/reportlab/xhtml2pdf-style native dependencies on
 purpose, for deployment reliability. "Exporting" the report means using
 the browser's own Print / Save as PDF on this page.
 
-The permission mixins below are the same structural pattern Tasks
-16-17 established in `apps.seguimiento.views`
-(`PacienteEnPkMixin` + a `UserPassesTestMixin` subclass that delegates
-to `apps.pacientes.permissions`) -- never a reimplementation of the
-role logic. Access here matches `EsCuidadorDelPacienteMixin` there:
+The permission mixins used below (`PacienteEnPkMixin`,
+`EsCuidadorDelPacienteMixin`) viven en `apps.pacientes.mixins` -- son
+el mismo mixin que usa `apps.seguimiento.views`, no una copia local, y
+por debajo siguen delegando siempre en `apps.pacientes.permissions`.
+Access here matches `EsCuidadorDelPacienteMixin`'s rule there:
 any active cuidador, or the patient themself, since this is read-only,
 informational access, not a write action.
 """
 from datetime import timedelta
 
-from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
-from django.shortcuts import get_object_or_404
+from django.contrib.auth.mixins import LoginRequiredMixin
 from django.utils import timezone
 from django.views.generic import TemplateView
 
-from apps.pacientes.models import Paciente
-from apps.pacientes.permissions import es_cuidador
+from apps.pacientes.mixins import EsCuidadorDelPacienteMixin, PacienteEnPkMixin
 from apps.panel.vite_assets import get_vite_assets
 from apps.seguimiento import services
 from apps.seguimiento.models import Nota
-
-
-class PacienteEnPkMixin:
-    """Resolves the `Paciente` directly from the `pk` URL kwarg."""
-
-    def get_paciente(self):
-        if not hasattr(self, "_paciente"):
-            self._paciente = get_object_or_404(Paciente, pk=self.kwargs["pk"])
-        return self._paciente
-
-
-class EsCuidadorDelPacienteMixin(UserPassesTestMixin):
-    """Any active cuidador, or the patient themself -- read access to
-    the printable report. Denies anonymous users (handled together with
-    `LoginRequiredMixin`)."""
-
-    def test_func(self):
-        if not self.request.user.is_authenticated:
-            return False
-        paciente = self.get_paciente()
-        user = self.request.user
-        return es_cuidador(user, paciente) or paciente.usuario_id == user.id
 
 
 class InformeView(
