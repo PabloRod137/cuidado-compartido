@@ -1,13 +1,15 @@
-"""API views for apps.panel: the panel-del-dia aggregate endpoint.
+"""Vistas de la API para apps.panel: el endpoint agregado del panel del
+dia.
 
-This is the one explicit "React view" the project requires -- a single
-read-only GET assembling data that already exists in `apps.seguimiento`
-(services + models). apps.panel adds no models and no new permission
-logic: the object-level check is `EsCuidadorDelPaciente`, reused as-is
-from `apps.pacientes.api_permissions` (same GET-access rule used by
-`MedicacionListCreateView.get`, `NotaListCreateView.get` and
-`CitaListCreateView.get`), via `check_object_permissions`, matching the
-pattern in `apps.seguimiento.views_api`.
+Esta es la única "vista React" explícita que pide el proyecto -- un
+único GET de solo lectura que junta datos que ya existen en
+`apps.seguimiento` (servicios + modelos). apps.panel no añade modelos
+propios ni lógica de permisos nueva: el chequeo a nivel de objeto es
+`EsCuidadorDelPaciente`, reutilizado tal cual desde
+`apps.pacientes.api_permissions` (la misma regla de acceso GET que
+usan `MedicacionListCreateView.get`, `NotaListCreateView.get` y
+`CitaListCreateView.get`), a través de `check_object_permissions`,
+siguiendo el mismo patrón que `apps.seguimiento.views_api`.
 """
 from datetime import timedelta
 
@@ -27,18 +29,19 @@ from apps.seguimiento.models import Cita, Nota
 class PanelDiaView(APIView):
     """GET /api/pacientes/<id>/panel/
 
-    Returns, for `paciente`:
-    - `tomas_pendientes`: today's pending doses (`services.tomas_pendientes_hoy`).
-    - `adherencia_7_dias`: adherence over the last 7 days
+    Devuelve, para `paciente`:
+    - `tomas_pendientes`: las tomas pendientes de hoy
+      (`services.tomas_pendientes_hoy`).
+    - `adherencia_7_dias`: la adherencia de los últimos 7 días
       (`services.adherencia_ultimos_7_dias`).
-    - `proxima_cita`: the earliest `Cita` with `fecha_hora` within the
-      next 7 days (now, inclusive, through +7 days), or `null` if there
-      is none.
-    - `notas_recientes`: the last 5 non-`eliminada` `Nota`s, most recent
-      first.
+    - `proxima_cita`: la `Cita` más próxima cuya `fecha_hora` caiga
+      dentro de los próximos 7 días (desde ahora, inclusive, hasta +7
+      días), o `null` si no hay ninguna.
+    - `notas_recientes`: las últimas 5 `Nota`s no marcadas como
+      `eliminada`, de más reciente a más antigua.
 
-    Open to any active cuidador of the patient, or the patient
-    themself -- the same access as viewing medicacion/notas/citas.
+    Abierto a cualquier cuidador activo del paciente, o al propio
+    paciente -- el mismo acceso que para ver medicacion/notas/citas.
     """
 
     permission_classes = [IsAuthenticated, EsCuidadorDelPaciente]

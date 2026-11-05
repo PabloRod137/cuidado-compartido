@@ -53,7 +53,7 @@ def test_puede_registrar_true_for_patient_with_autonomia_for_themselves_only(dja
     assert puede_registrar(otro_usuario, paciente) is False
 
 
-# -- revocar_relacion (finding 7 of the final review) ------------------------
+# -- revocar_relacion (finding 7 de la revisión final) ----------------------
 
 
 @pytest.mark.django_db

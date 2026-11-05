@@ -1,7 +1,8 @@
 """
-WSGI config for the Cuidado Compartido project.
+Configuración WSGI del proyecto Cuidado Compartido.
 
-It exposes the WSGI callable as a module-level variable named ``application``.
+Expone el callable WSGI como una variable a nivel de módulo llamada
+``application``.
 """
 import os
 

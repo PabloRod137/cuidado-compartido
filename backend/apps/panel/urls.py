@@ -1,8 +1,9 @@
-"""URL routes for the panel app's server-rendered templates.
+"""Rutas de URL para los templates renderizados en el servidor de la
+app panel.
 
-Included directly by `config.urls` -- a SEPARATE include from
-`urls_api.py`, which is mounted under `/api/` (same split
-`apps.seguimiento` already uses between `urls.py` and `urls_api.py`).
+Se incluye directamente desde `config.urls` -- un include SEPARADO del
+de `urls_api.py`, que se monta bajo `/api/` (el mismo reparto que ya
+usa `apps.seguimiento` entre su `urls.py` y su `urls_api.py`).
 """
 from django.urls import path
 

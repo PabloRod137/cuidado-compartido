@@ -1,5 +1,5 @@
-"""URL routes for the panel app's API, included under `/api/` by
-`config.urls`."""
+"""Rutas de URL para la API de la app panel, incluidas bajo `/api/`
+desde `config.urls`."""
 from django.urls import path
 
 from apps.panel import views_api

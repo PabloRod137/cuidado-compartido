@@ -1,4 +1,4 @@
-"""Development settings: convenient defaults for working locally."""
+"""Settings de desarrollo: valores por defecto cómodos para trabajar en local."""
 from .base import *  # noqa: F401,F403
 from .base import env
 

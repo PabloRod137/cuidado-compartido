@@ -1,12 +1,13 @@
-"""API tests for the Cita endpoints in apps.seguimiento.
+"""Tests de API para los endpoints de Cita en apps.seguimiento.
 
-Review Focus (see the task brief): unlike medicación (principal-only
-CRUD), both principal and secundario cuidadores may create/update/delete
-a Cita (spec §5 permission matrix) -- the patient is restricted to
-GET/list and must never be able to create, edit or delete one, even
-when they are otherwise autonomous (`puede_autogestionarse=True`). Also
-covers cross-patient isolation, consistent with every other API task in
-this project.
+Foco de revisión (ver el enunciado de la tarea): a diferencia de
+medicación (CRUD solo para el principal), tanto el cuidador principal
+como el secundario pueden crear/actualizar/borrar una Cita (matriz de
+permisos del §5 del spec) -- el paciente se queda restringido a GET/
+listar y nunca debe poder crear, editar ni borrar una, ni siquiera cuando
+es autónomo (`puede_autogestionarse=True`). También cubre el aislamiento
+entre pacientes distintos, igual que el resto de tareas de API de este
+proyecto.
 """
 import pytest
 
@@ -38,13 +39,14 @@ def _make_secundario(paciente, activo=True):
     return secundario
 
 
-# -- POST /api/pacientes/<id>/citas/ -----------------------------------------
+# -- POST /api/pacientes/<id>/citas/ ------------------------------------------
 
 
 @pytest.mark.django_db
 def test_cannot_create_cita_for_archived_patient(api_client):
-    """Review Focus (finding 6 of the final review): archiving a
-    patient (`Paciente.activo=False`) must actually block new writes."""
+    """Foco de revisión (finding 6 de la revisión final): archivar un
+    paciente (`Paciente.activo=False`) tiene que bloquear de verdad las
+    escrituras nuevas."""
     paciente = PacienteFactory(activo=False)
     principal = _make_principal(paciente)
     api_client.force_authenticate(principal)
@@ -192,7 +194,7 @@ def test_cuidador_of_other_patient_cannot_create_cita(api_client):
     assert not Cita.objects.filter(paciente=paciente_b).exists()
 
 
-# -- GET /api/pacientes/<id>/citas/ ------------------------------------------
+# -- GET /api/pacientes/<id>/citas/ -------------------------------------------
 
 
 @pytest.mark.django_db
@@ -233,7 +235,7 @@ def test_cuidador_of_other_patient_cannot_list_citas(api_client):
     assert resp.status_code in (403, 404)
 
 
-# -- PATCH /api/citas/<id>/ --------------------------------------------------
+# -- PATCH /api/citas/<id>/ ---------------------------------------------------
 
 
 @pytest.mark.django_db

@@ -1,10 +1,11 @@
-"""API tests for apps.pacientes.
+"""Tests de la API para apps.pacientes.
 
-Review Focus (see the task brief): these tests explicitly cover
-(1) cross-patient isolation -- a caregiver of patient A must never see
-patient B's data -- and (2) that revoking a secondary caregiver's access
-never deletes or orphans the history (RegistroToma/Nota) they created
-while active; only their RelacionCuidado.activo flag changes.
+Foco de la revisión (ver el brief de la tarea): estos tests cubren
+explícitamente (1) el aislamiento entre pacientes -- un cuidador del
+paciente A nunca debe poder ver los datos del paciente B -- y (2) que
+revocar el acceso de un cuidador secundario nunca borra ni deja
+huérfano el historial (RegistroToma/Nota) que creó mientras estaba
+activo; lo único que cambia es su flag RelacionCuidado.activo.
 """
 import datetime
 
@@ -42,7 +43,7 @@ def _make_secundario(paciente, activo=True):
     return secundario
 
 
-# -- POST /api/pacientes/ ----------------------------------------------------
+# -- POST /api/pacientes/ ---------------------------------------------------
 
 
 @pytest.mark.django_db
@@ -65,9 +66,10 @@ def test_crear_paciente_creates_paciente_and_relacion_principal(api_client):
 
     assert resp.status_code == 201
     paciente = Paciente.objects.get(pk=resp.data["id"])
-    # The patient has their own, distinct account -- never the submitting
-    # caregiver's. Conflating the two made `puede_autogestionarse` dead
-    # code (see test_puede_registrar_denies_non_autonomous_patient_on_their_own_record).
+    # El paciente tiene su propia cuenta, distinta -- nunca la del
+    # cuidador que envía la petición. Si se mezclaran las dos,
+    # `puede_autogestionarse` se quedaría como código muerto (ver
+    # test_puede_registrar_denies_non_autonomous_patient_on_their_own_record).
     assert paciente.usuario_id != user.id
     assert paciente.usuario.username == "abuela_rosa"
     assert paciente.nombre == "Abuela Rosa"
@@ -88,14 +90,15 @@ def test_crear_paciente_requires_authentication(api_client):
 
 @pytest.mark.django_db
 def test_puede_registrar_denies_non_autonomous_patient_on_their_own_record(api_client):
-    """Review Focus: this is the bug the controller flagged -- when
-    `Paciente.usuario` was set to the submitting caregiver's own
-    `request.user`, that caregiver was simultaneously the patient's
-    principal cuidador, so `es_cuidador` always returned True and
-    `puede_autogestionarse` was never actually consulted. Now that the
-    patient gets their own, distinct account, this is testable: the
-    principal (the caller) may act, but the patient's own account -- by
-    default `puede_autogestionarse=False` -- may not."""
+    """Foco de la revisión: este es el bug que señaló el controlador --
+    cuando `Paciente.usuario` se ponía igual al `request.user` del
+    propio cuidador que envía la petición, ese cuidador era a la vez el
+    cuidador principal del paciente, así que `es_cuidador` siempre
+    devolvía True y `puede_autogestionarse` nunca llegaba a consultarse
+    de verdad. Ahora que el paciente tiene su propia cuenta, distinta,
+    esto se puede comprobar: el principal (quien hace la llamada) puede
+    actuar, pero la propia cuenta del paciente -- con
+    `puede_autogestionarse=False` por defecto -- no puede."""
     principal = UserFactory()
     api_client.force_authenticate(principal)
 
@@ -114,16 +117,17 @@ def test_puede_registrar_denies_non_autonomous_patient_on_their_own_record(api_c
     assert paciente.puede_autogestionarse is False
     assert paciente.usuario_id != principal.id
 
-    # The principal caregiver (who submitted the request) can act.
+    # El cuidador principal (quien envió la petición) puede actuar.
     assert puede_registrar(principal, paciente) is True
-    # The patient's own account cannot: no active RelacionCuidado of
-    # their own, and puede_autogestionarse is False. Registering tomas
-    # or notas isn't implemented yet (later tasks), so this is checked
-    # directly against the permission function.
+    # La propia cuenta del paciente no puede: no tiene ninguna
+    # RelacionCuidado activa propia, y puede_autogestionarse es False.
+    # Registrar tomas o notas todavía no está implementado (son tareas
+    # posteriores), así que esto se comprueba directamente contra la
+    # función de permisos.
     assert puede_registrar(paciente.usuario, paciente) is False
 
 
-# -- GET /api/pacientes/<id>/ ------------------------------------------------
+# -- GET /api/pacientes/<id>/ -----------------------------------------------
 
 
 @pytest.mark.django_db
@@ -161,8 +165,9 @@ def test_get_paciente_allows_the_patient_themself(api_client):
 
 @pytest.mark.django_db
 def test_cuidador_of_other_patient_cannot_read_this_patient(api_client):
-    """Review Focus: cross-patient isolation. A caregiver of patient A must
-    get 403/404 for patient B's endpoint -- never patient B's data."""
+    """Foco de la revisión: aislamiento entre pacientes. Un cuidador del
+    paciente A tiene que recibir 403/404 al pedir el endpoint del
+    paciente B -- nunca los datos del paciente B."""
     paciente_a = PacienteFactory()
     paciente_b = PacienteFactory()
     cuidador_de_a = _make_principal(paciente_a)
@@ -185,7 +190,7 @@ def test_revoked_secundario_cannot_read_patient_anymore(api_client):
     assert resp.status_code in (403, 404)
 
 
-# -- POST /api/pacientes/<id>/cuidadores/ ------------------------------------
+# -- POST /api/pacientes/<id>/cuidadores/ -----------------------------------
 
 
 @pytest.mark.django_db
@@ -243,7 +248,7 @@ def test_unrelated_user_cannot_invite_caregiver(api_client):
     assert resp.status_code in (403, 404)
 
 
-# -- PATCH /api/pacientes/<id>/autonomia/ ------------------------------------
+# -- PATCH /api/pacientes/<id>/autonomia/ -----------------------------------
 
 
 @pytest.mark.django_db
@@ -285,7 +290,7 @@ def test_secondary_caregiver_cannot_change_autonomia(api_client):
     assert paciente.puede_autogestionarse is False
 
 
-# -- PATCH /api/pacientes/<id>/archivar/ -------------------------------------
+# -- PATCH /api/pacientes/<id>/archivar/ ------------------------------------
 
 
 @pytest.mark.django_db
@@ -319,7 +324,7 @@ def test_secondary_caregiver_cannot_archivar_paciente(api_client):
     assert paciente.activo is True
 
 
-# -- PATCH /api/relaciones/<id>/revocar/ -------------------------------------
+# -- PATCH /api/relaciones/<id>/revocar/ ------------------------------------
 
 
 @pytest.mark.django_db
@@ -335,7 +340,7 @@ def test_principal_can_revoke_secundario_access(api_client):
     assert resp.status_code == 200
     relacion.refresh_from_db()
     assert relacion.activo is False
-    # Never deleted -- only deactivated.
+    # Nunca se borra -- solo se desactiva.
     assert RelacionCuidado.objects.filter(pk=relacion.id).exists()
     assert LogAuditoria.objects.filter(
         paciente=paciente,
@@ -363,8 +368,9 @@ def test_secondary_caregiver_cannot_revoke_access(api_client):
 
 @pytest.mark.django_db
 def test_revoking_access_keeps_past_registrotoma_and_nota_intact(api_client):
-    """Review Focus: revoking a caregiver's access must never delete or
-    orphan the history they created while active."""
+    """Foco de la revisión: revocar el acceso de un cuidador nunca debe
+    borrar ni dejar huérfano el historial que creó mientras estaba
+    activo."""
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
     secundario = _make_secundario(paciente)
@@ -383,7 +389,8 @@ def test_revoking_access_keeps_past_registrotoma_and_nota_intact(api_client):
     resp = api_client.patch(f"/api/relaciones/{relacion.id}/revocar/", {}, format="json")
     assert resp.status_code == 200
 
-    # History rows created by the now-revoked caregiver survive untouched.
+    # Las filas de historial creadas por el cuidador ya revocado
+    # sobreviven intactas.
     registro.refresh_from_db()
     nota.refresh_from_db()
     assert registro.registrado_por_id == secundario.id
@@ -391,7 +398,7 @@ def test_revoking_access_keeps_past_registrotoma_and_nota_intact(api_client):
     assert RegistroToma.objects.filter(pk=registro.pk).exists()
     assert nota.texto == "Tomo bien su medicacion"
 
-    # The revoked caregiver can no longer read the patient's record.
+    # El cuidador revocado ya no puede leer la ficha del paciente.
     api_client.force_authenticate(secundario)
     resp = api_client.get(f"/api/pacientes/{paciente.id}/")
     assert resp.status_code in (403, 404)
@@ -399,10 +406,10 @@ def test_revoking_access_keeps_past_registrotoma_and_nota_intact(api_client):
 
 @pytest.mark.django_db
 def test_revoking_last_active_principal_is_rejected(api_client):
-    """Review Focus (finding 7 of the final review): revoking the last
-    remaining active principal -- including revoking yourself -- must
-    be rejected, or the patient is left with nobody who can manage
-    their record at all."""
+    """Foco de la revisión (finding 7 de la revisión final): revocar al
+    último principal activo que queda -- incluso si te revocas a ti
+    mismo -- tiene que rechazarse, o el paciente se queda sin nadie que
+    pueda gestionar su ficha."""
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
     relacion = RelacionCuidado.objects.get(paciente=paciente, cuidador=principal)
@@ -417,8 +424,9 @@ def test_revoking_last_active_principal_is_rejected(api_client):
 
 @pytest.mark.django_db
 def test_revoking_secundario_with_another_active_principal_succeeds(api_client):
-    """Sanity check alongside the lockout guard: revoking a SECUNDARIO
-    must still work normally when a principal remains active."""
+    """Comprobación de cordura junto a la protección del autobloqueo:
+    revocar a un SECUNDARIO tiene que seguir funcionando con normalidad
+    mientras quede un principal activo."""
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
     secundario = _make_secundario(paciente)

@@ -1,16 +1,20 @@
-"""Resolve which settings module to load based on the DJANGO_ENV env var.
+"""Resuelve qué módulo de settings cargar según la variable de entorno
+DJANGO_ENV.
 
-Locally (or when unset) this resolves to `config.settings.dev`; in
-production, set `DJANGO_ENV=prod` to resolve to `config.settings.prod`.
+En local (o si no está definida) esto resuelve a `config.settings.dev`;
+en producción, hay que poner `DJANGO_ENV=prod` para que resuelva a
+`config.settings.prod`.
 
-`DJANGO_ENV` itself may be set in `backend/.env` rather than as a real
-process environment variable, so the `.env` file must be read BEFORE
-resolving it here -- otherwise a `DJANGO_ENV=prod` line in `.env` is
-silently ignored and this always falls back to `dev`, since `base.py`
-(which also calls `environ.Env.read_env()`) hasn't loaded it yet at
-this point. `read_env()` only ever sets a variable that isn't already
-in `os.environ`, so a real process env var still takes precedence, and
-calling it again from `base.py` afterwards is a harmless no-op.
+La propia `DJANGO_ENV` puede estar definida en `backend/.env` en vez
+de como una variable de entorno real del proceso, así que el fichero
+`.env` se tiene que leer ANTES de resolverla aquí -- si no, una línea
+`DJANGO_ENV=prod` en `.env` se ignoraría silenciosamente y esto
+siempre caería en `dev`, porque `base.py` (que es el que también
+llama a `environ.Env.read_env()`) todavía no la ha cargado en este
+punto. `read_env()` solo pone un valor en una variable que todavía no
+existe en `os.environ`, nunca pisa una ya existente, así que una
+variable de entorno real del proceso sigue teniendo prioridad, y
+volver a llamarlo después desde `base.py` es un no-op inofensivo.
 """
 import os
 from pathlib import Path

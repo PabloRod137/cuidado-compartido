@@ -105,12 +105,13 @@ def test_adherencia_ultimo_mes_is_zero_when_nothing_expected():
 
 @pytest.mark.django_db
 def test_adherencia_not_over_100_when_other_medicacion_deactivated():
-    """Review Focus (finding 4): the old implementation counted
-    "esperadas" from only CURRENTLY active horarios but "tomadas" from
-    `RegistroToma` rows across ALL horarios, including ones for a
-    medication that has since been deactivated. Two medications,
-    perfectly taken every day of the window; deactivating one of them
-    must not push the percentage over 100%."""
+    """Foco de revisión (finding 4): la implementación antigua contaba
+    "esperadas" solo a partir de los horarios activos EN ESTE MOMENTO,
+    pero contaba "tomadas" a partir de las filas de `RegistroToma` de
+    TODOS los horarios, incluyendo los de una medicación que luego se
+    desactivó. Dos medicaciones, tomadas perfectamente todos los días del
+    periodo; desactivar una de ellas no debe hacer que el porcentaje se
+    pase de 100%."""
     today = timezone.localdate()
     horario_a = HorarioFactory(medicacion__fecha_inicio=today - timedelta(days=30))
     paciente = horario_a.medicacion.paciente
@@ -133,16 +134,18 @@ def test_adherencia_not_over_100_when_other_medicacion_deactivated():
 
 @pytest.mark.django_db
 def test_adherencia_counts_only_days_medicacion_was_actually_active():
-    """Review Focus (finding 4): a medication started partway through
-    the window must only count the days it was actually due. The old
-    implementation multiplied the currently-active horario count by the
-    FULL window length regardless of when the medication started,
-    undercounting adherence for one started mid-window."""
+    """Foco de revisión (finding 4): una medicación que empezó a mitad
+    del periodo solo debe contar los días en los que de verdad tocaba
+    tomarla. La implementación antigua multiplicaba el número de
+    horarios activos en este momento por la duración COMPLETA del
+    periodo, sin importar cuándo había empezado la medicación, lo que
+    hacía que saliera una adherencia más baja de la real para una
+    medicación que empezó a mitad del periodo."""
     today = timezone.localdate()
     horario = HorarioFactory(medicacion__fecha_inicio=today - timedelta(days=3))
     paciente = horario.medicacion.paciente
-    # Due (and taken) on today, today-1, today-2, today-3 only -- 4 days,
-    # not the full 7-day window.
+    # Solo toca (y se toma) hoy, hoy-1, hoy-2 y hoy-3 -- 4 días, no el
+    # periodo completo de 7 días.
     for i in range(4):
         RegistroToma.objects.create(
             horario=horario, fecha=today - timedelta(days=i), registrado_por=UserFactory()
@@ -182,8 +185,9 @@ def test_registrar_toma_rejects_when_medicacion_vencida():
 
 @pytest.mark.django_db
 def test_registrar_toma_rejects_when_medicacion_inactiva():
-    # fecha_fin is None (factory default -- indefinida), so only the
-    # `activa` check can be responsible for rejecting this.
+    # fecha_fin es None (el valor por defecto de la factory -- indefinida),
+    # así que el único responsable de que esto se rechace puede ser la
+    # comprobación de `activa`.
     medicacion_inactiva = MedicacionFactory(activa=False)
     horario = HorarioFactory(medicacion=medicacion_inactiva)
     with pytest.raises(ValidationError):

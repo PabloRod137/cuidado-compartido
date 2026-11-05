@@ -1,11 +1,13 @@
-"""API tests for the Nota endpoints in apps.seguimiento.
+"""Tests de API para los endpoints de Nota en apps.seguimiento.
 
-Review Focus (see the task brief): `Nota` must have NO update endpoint at
-all -- not a hidden UI button, but literally no route that accepts a
-PATCH/PUT on `texto`. The only PATCH-ish route is the dedicated
-`eliminar` soft-delete action, restricted to the principal cuidador
-(unlike `PuedeRegistrar`'s create rule, which also allows an autonomous
-patient and any active cuidador).
+Foco de revisión (ver el enunciado de la tarea): `Nota` NO debe tener
+ningún endpoint de actualización -- y no basta con ocultar un botón en
+la interfaz, tiene que ser que literalmente no exista ninguna ruta que
+acepte un PATCH/PUT sobre `texto`. La única ruta que se parece a un
+PATCH es la acción dedicada de borrado lógico `eliminar`, restringida al
+cuidador principal (a diferencia de la regla de creación de
+`PuedeRegistrar`, que también deja pasar a un paciente autónomo y a
+cualquier cuidador activo).
 """
 import pytest
 
@@ -42,8 +44,9 @@ def _make_secundario(paciente, activo=True):
 
 @pytest.mark.django_db
 def test_cannot_create_nota_for_archived_patient(api_client):
-    """Review Focus (finding 6 of the final review): archiving a
-    patient (`Paciente.activo=False`) must actually block new writes."""
+    """Foco de revisión (finding 6 de la revisión final): archivar un
+    paciente (`Paciente.activo=False`) tiene que bloquear de verdad las
+    escrituras nuevas."""
     paciente = PacienteFactory(activo=False)
     principal = _make_principal(paciente)
     api_client.force_authenticate(principal)
@@ -249,13 +252,14 @@ def test_cuidador_of_other_patient_cannot_list_notas(api_client):
     assert resp.status_code in (403, 404)
 
 
-# -- No update route at all --------------------------------------------------
+# -- No existe ninguna ruta de actualización ----------------------------------
 
 
 @pytest.mark.django_db
 def test_nota_has_no_update_route_patch(api_client):
-    """There is no `/api/notas/<id>/` route at all -- PATCH must 404,
-    not 403/405, since the route itself must not exist."""
+    """No existe ninguna ruta `/api/notas/<id>/` en absoluto -- el PATCH
+    tiene que devolver 404, no 403/405, porque la ruta en sí no debe
+    existir."""
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
     nota = NotaFactory(paciente=paciente)
@@ -280,7 +284,7 @@ def test_nota_has_no_update_route_put(api_client):
     assert resp.status_code == 404
 
 
-# -- PATCH /api/notas/<id>/eliminar/ (soft delete) ---------------------------
+# -- PATCH /api/notas/<id>/eliminar/ (borrado lógico) -------------------------
 
 
 @pytest.mark.django_db

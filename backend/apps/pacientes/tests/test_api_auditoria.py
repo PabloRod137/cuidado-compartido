@@ -1,9 +1,11 @@
-"""API tests for GET /api/pacientes/<id>/auditoria/ (read-only, principal only).
+"""Tests de la API para GET /api/pacientes/<id>/auditoria/ (solo
+lectura, solo el principal).
 
-Covers: the principal can read the log (newest first, scoped to that
-patient); secundarios, unrelated users and the patient themself are
-denied; and the resource is strictly read-only (POST/PATCH/DELETE are
-rejected and never touch a LogAuditoria row).
+Cubre: el principal puede leer el log (del más reciente al más antiguo,
+limitado a ese paciente); se deniega a secundarios, usuarios sin
+relación y al propio paciente; y el recurso es estrictamente de solo
+lectura (POST/PATCH/DELETE se rechazan y nunca tocan ninguna fila de
+LogAuditoria).
 """
 import datetime
 
@@ -36,8 +38,9 @@ def _make_secundario(paciente):
 
 
 def _make_log(actor, paciente, accion, creado_en):
-    """`creado_en` is auto_now_add, so it is set explicitly afterwards to
-    control the timeline independently of insertion order."""
+    """`creado_en` es auto_now_add, así que aquí se fija explícitamente
+    después de crear la fila, para poder controlar la línea de tiempo
+    sin depender del orden de inserción."""
     log = LogAuditoria.objects.create(
         actor=actor,
         paciente=paciente,
@@ -144,8 +147,9 @@ def test_audit_log_unknown_paciente_returns_404(api_client):
 def test_audit_log_ordered_newest_first(api_client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
-    # Inserted oldest-to-newest in time order would pass a naive id-ascending
-    # implementation by accident, so insert them out of chronological order.
+    # Si se insertaran de más antiguo a más reciente, una implementación
+    # ingenua que solo ordene por id ascendente pasaría el test por
+    # casualidad -- por eso se insertan fuera de orden cronológico.
     medio = _make_log(
         principal,
         paciente,
@@ -199,7 +203,7 @@ def test_audit_log_only_returns_rows_for_requested_patient(api_client):
     assert [entry["id"] for entry in resp.data] == [propio.id]
 
 
-# -- Read-only: no write routes ---------------------------------------------
+# -- Solo lectura: sin rutas de escritura ------------------------------------
 
 
 @pytest.mark.django_db

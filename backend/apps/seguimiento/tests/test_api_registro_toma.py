@@ -1,9 +1,10 @@
-"""API tests for POST /api/horarios/<id>/registrar/.
+"""Tests de API para POST /api/horarios/<id>/registrar/.
 
-Review Focus (see the task brief): a non-autonomous patient must be
-rejected from registering their own dose at the API layer itself, not
-only hidden in the UI. This file exercises `PuedeRegistrar` (Task 8)
-wired into the real, URL-routed view -- never a new inline check.
+Foco de revisión (ver el enunciado de la tarea): a un paciente no
+autónomo se le tiene que rechazar el registrar su propia toma ya en la
+capa de API, no basta con ocultarlo solo en la interfaz. Este archivo
+pone a prueba `PuedeRegistrar` (Tarea 8) conectado a la vista real, con
+su enrutado por URL -- nunca con una comprobación nueva metida a mano.
 """
 import pytest
 
@@ -109,9 +110,9 @@ def test_register_toma_requires_authentication(api_client):
 
 @pytest.mark.django_db
 def test_cannot_register_toma_for_archived_patient(api_client):
-    """Review Focus (finding 6 of the final review): archiving a
-    patient (`Paciente.activo=False`) must actually block new writes,
-    including registering a toma."""
+    """Foco de revisión (finding 6 de la revisión final): archivar un
+    paciente (`Paciente.activo=False`) tiene que bloquear de verdad las
+    escrituras nuevas, incluyendo registrar una toma."""
     paciente = PacienteFactory(puede_autogestionarse=True, activo=False)
     medicacion = MedicacionFactory(paciente=paciente)
     horario = HorarioFactory(medicacion=medicacion)

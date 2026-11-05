@@ -16,7 +16,8 @@ def test_relacion_cuidado_allows_two_principals_for_same_patient(django_user_mod
 
 @pytest.mark.django_db
 def test_deleting_user_with_history_is_protected(django_user_model):
-    # on_delete=PROTECT must raise, not cascade-delete the caregiver's history
+    # on_delete=PROTECT tiene que lanzar un error, no borrar en cascada
+    # el historial del cuidador
     paciente = PacienteFactory()
     cuidador = django_user_model.objects.create_user("cuidador_con_historial")
     RelacionCuidado.objects.create(

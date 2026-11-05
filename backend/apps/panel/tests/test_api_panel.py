@@ -1,16 +1,18 @@
-"""API tests for the panel del dia aggregate endpoint.
+"""Tests de API para el endpoint agregado del panel del dia.
 
-This is the one explicit "React view" the project requires: a single
-read-only GET that aggregates data already produced by apps.seguimiento
-(services + models) for a patient's daily dashboard. apps.panel has no
-models of its own -- nothing here should need a migration.
+Esta es la única "vista React" explícita que pide el proyecto: un
+único GET de solo lectura que agrega datos que apps.seguimiento ya
+produce (servicios + modelos) para el dashboard diario de un paciente.
+apps.panel no tiene modelos propios -- nada de lo que hay aquí debería
+necesitar una migración.
 
-Review Focus (carried from Task 6's controller ruling): `notas_recientes`
-must correctly exclude soft-deleted (`eliminada=True`) notes. That is
-proven here by creating a deleted note alongside a kept one and asserting
-the deleted one's text never appears in *this endpoint's* response --
-not by trusting that `Nota.objects.filter(eliminada=False)` is "obviously
-correct" elsewhere.
+Foco de revisión (heredado del criterio del controlador en la Tarea 6):
+`notas_recientes` debe excluir correctamente las notas borradas en
+modo lógico (`eliminada=True`). Eso se demuestra aquí creando una nota
+borrada junto a una que se mantiene, y comprobando que el texto de la
+borrada nunca aparece en la respuesta *de este endpoint en concreto*
+-- en vez de simplemente fiarse de que `Nota.objects.filter(eliminada=False)`
+sea "obviamente correcto" en cualquier otro sitio.
 """
 from datetime import timedelta
 
@@ -44,7 +46,7 @@ def _make_secundario(paciente, activo=True):
     return secundario
 
 
-# -- GET /api/pacientes/<id>/panel/ ------------------------------------------
+# -- GET /api/pacientes/<id>/panel/ ----------------------------------------
 
 
 @pytest.mark.django_db
@@ -103,11 +105,13 @@ def test_panel_proxima_cita_picks_earliest_when_several_within_7_days(api_client
 
 @pytest.mark.django_db
 def test_panel_proxima_cita_present_at_exact_upper_bound(api_client, monkeypatch):
-    """A cita at exactly now + 7 days IS included (upper bound inclusive).
+    """Una cita exactamente en ahora + 7 días SÍ se incluye (el límite
+    superior es inclusive).
 
-    The view's "now" is frozen (via monkeypatch) to the same instant used to
-    compute the cita's fecha_hora, so the comparison is a genuine equality
-    check rather than an approximate one that real elapsed time would blur.
+    El "ahora" de la vista se congela (con monkeypatch) al mismo
+    instante que se usa para calcular la fecha_hora de la cita, para
+    que la comparación sea una igualdad de verdad y no una
+    aproximación que el tiempo real transcurrido podría emborronar.
     """
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
@@ -125,11 +129,13 @@ def test_panel_proxima_cita_present_at_exact_upper_bound(api_client, monkeypatch
 
 @pytest.mark.django_db
 def test_panel_proxima_cita_null_just_past_upper_bound(api_client, monkeypatch):
-    """A cita one second past now + 7 days is NOT included.
+    """Una cita un segundo después de ahora + 7 días NO se incluye.
 
-    Same frozen-"now" technique as the inclusive-bound test above, proving
-    the upper bound actually excludes beyond it (a regression to a wider
-    bound, or an always-true comparison, would make this fail).
+    Misma técnica del "ahora" congelado que en el test del límite
+    inclusive de arriba, para demostrar que el límite superior
+    realmente excluye lo que queda por encima (una regresión que
+    ampliara el límite, o una comparación siempre verdadera, haría
+    fallar este test).
     """
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
@@ -149,12 +155,13 @@ def test_panel_proxima_cita_null_just_past_upper_bound(api_client, monkeypatch):
 
 @pytest.mark.django_db
 def test_panel_proxima_cita_present_at_exact_lower_bound(api_client, monkeypatch):
-    """A cita at exactly now IS included (lower bound inclusive, not exclusive).
+    """Una cita exactamente en ahora SÍ se incluye (el límite inferior
+    es inclusive, no exclusivo).
 
-    Same frozen-"now" technique: without it, the cita's fecha_hora (set
-    during test setup) would always be a hair earlier than the view's real
-    `timezone.now()`, so the comparison would never actually land on the
-    boundary.
+    Misma técnica del "ahora" congelado: sin ella, la fecha_hora de la
+    cita (fijada durante la preparación del test) siempre quedaría un
+    pelín por delante del `timezone.now()` real de la vista, así que
+    la comparación nunca llegaría a caer justo en el límite.
     """
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
@@ -174,7 +181,7 @@ def test_panel_proxima_cita_present_at_exact_lower_bound(api_client, monkeypatch
 def test_panel_proxima_cita_null_when_none_within_7_days(api_client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
-    # Outside the 7-day window: too far in the future and in the past.
+    # Fuera de la ventana de 7 días: demasiado lejos en el futuro y en el pasado.
     CitaFactory(paciente=paciente, fecha_hora=timezone.now() + timedelta(days=10))
     CitaFactory(paciente=paciente, fecha_hora=timezone.now() - timedelta(days=1))
     api_client.force_authenticate(principal)

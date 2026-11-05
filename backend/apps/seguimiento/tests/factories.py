@@ -1,7 +1,7 @@
-"""Test factories for apps.seguimiento.
+"""Factories de test para apps.seguimiento.
 
-Reuses ``PacienteFactory`` from apps.pacientes for the patient FK rather
-than duplicating it.
+Reutiliza ``PacienteFactory`` de apps.pacientes para la FK del paciente,
+en vez de duplicarla aquí.
 """
 import datetime
 
@@ -20,9 +20,10 @@ class MedicacionFactory(factory.django.DjangoModelFactory):
     farmaco = factory.Sequence(lambda n: f"Farmaco {n}")
     dosis = "1 comprimido"
     fecha_inicio = datetime.date(2026, 1, 1)
-    # Indefinida by default -- matches the model's "no end date" meaning.
-    # A fixed future date here would make the suite start failing once
-    # the calendar passes it (see the final-review fix wave, finding 5).
+    # Indefinida por defecto -- coincide con lo que significa en el
+    # modelo no tener fecha de fin. Si aquí pusiéramos una fecha futura
+    # fija, la suite de tests empezaría a fallar en cuanto el calendario
+    # la superase (ver la tanda de fixes de la revisión final, finding 5).
     fecha_fin = None
     activa = True
 

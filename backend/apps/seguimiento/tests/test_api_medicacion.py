@@ -1,10 +1,11 @@
-"""API tests for the Medicacion/Horario endpoints in apps.seguimiento.
+"""Tests de API para los endpoints de Medicacion/Horario en apps.seguimiento.
 
-Review Focus (see the task brief): CRUD on medicacion/horarios is
-principal-only (spec §5 permission matrix), while GET/list is open to any
-active cuidador (principal or secundario) or the patient themself. Also
-covers cross-patient isolation, consistent with every other API task in
-this project.
+Foco de revisión (ver el enunciado de la tarea): el CRUD de medicacion/
+horarios es solo para el principal (matriz de permisos del §5 del spec),
+mientras que el GET/listar está abierto a cualquier cuidador activo
+(principal o secundario) o al propio paciente. También cubre el
+aislamiento entre pacientes distintos, igual que el resto de tareas de
+API de este proyecto.
 """
 import datetime
 
@@ -117,8 +118,8 @@ def test_create_medicacion_requires_authentication(api_client):
 
 @pytest.mark.django_db
 def test_cuidador_of_other_patient_cannot_create_medicacion(api_client):
-    """Cross-patient isolation: a principal of patient A must not be able
-    to create medicacion for patient B."""
+    """Aislamiento entre pacientes: el principal del paciente A no debe
+    poder crear medicacion para el paciente B."""
     paciente_a = PacienteFactory()
     paciente_b = PacienteFactory()
     principal_de_a = _make_principal(paciente_a)
@@ -136,9 +137,9 @@ def test_cuidador_of_other_patient_cannot_create_medicacion(api_client):
 
 @pytest.mark.django_db
 def test_cannot_create_medicacion_for_archived_patient(api_client):
-    """Review Focus (finding 6 of the final review): archiving a
-    patient (`Paciente.activo=False`) must actually block new writes,
-    not just be a flag nobody checks."""
+    """Foco de revisión (finding 6 de la revisión final): archivar un
+    paciente (`Paciente.activo=False`) tiene que bloquear de verdad las
+    escrituras nuevas, no puede quedarse en un flag que nadie comprueba."""
     paciente = PacienteFactory(activo=False)
     principal = _make_principal(paciente)
     api_client.force_authenticate(principal)
@@ -155,7 +156,8 @@ def test_cannot_create_medicacion_for_archived_patient(api_client):
 
 @pytest.mark.django_db
 def test_can_still_list_medicacion_for_archived_patient(api_client):
-    """Read access to an archived patient's history is unaffected."""
+    """El acceso de lectura al historial de un paciente archivado no se
+    ve afectado."""
     paciente = PacienteFactory(activo=False)
     principal = _make_principal(paciente)
     MedicacionFactory(paciente=paciente)
@@ -273,12 +275,13 @@ def test_principal_of_other_patient_cannot_update_medicacion(api_client):
 
 @pytest.mark.django_db
 def test_update_medicacion_rejects_removing_horario_with_history(api_client):
-    """Review Focus (finding 3 of the final review): replacing the
-    nested `horarios` list tries to delete every existing `Horario`
-    first -- deleting one that still has `RegistroToma` history raises
-    `ProtectedError`. This must come back as a clean 409, not a 500, and
-    -- since it happens in the same request as the `dosis` change --
-    that `dosis` change must NOT be partially committed."""
+    """Foco de revisión (finding 3 de la revisión final): al reemplazar
+    la lista anidada de `horarios` primero se intenta borrar todos los
+    `Horario` existentes -- y borrar uno que todavía tiene historial de
+    `RegistroToma` lanza un `ProtectedError`. Esto tiene que devolver un
+    409 limpio, no un 500, y -- como pasa en la misma petición que el
+    cambio de `dosis` -- ese cambio de `dosis` NO se puede quedar
+    guardado a medias."""
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
     medicacion = MedicacionFactory(paciente=paciente, dosis="Vieja dosis")
@@ -304,8 +307,9 @@ def test_update_medicacion_rejects_removing_horario_with_history(api_client):
 
 @pytest.mark.django_db
 def test_update_medicacion_without_touching_horarios_still_works(api_client):
-    """Sanity check alongside the transaction fix above: a plain field
-    update with no `horarios` key must still succeed normally."""
+    """Comprobación de cordura junto al fix de la transacción de arriba:
+    una actualización normal de un campo, sin la clave `horarios`, tiene
+    que seguir funcionando sin problemas."""
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
     medicacion = MedicacionFactory(paciente=paciente, dosis="Vieja dosis")
