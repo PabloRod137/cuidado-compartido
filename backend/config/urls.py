@@ -1,9 +1,19 @@
 """URL configuration for the Cuidado Compartido project."""
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
-from django.urls import include, path
+from django.urls import include, path, reverse_lazy
+from django.views.generic.base import RedirectView
 
 urlpatterns = [
+    # La raiz no tiene pagina propia, solo redirige a "Mis pacientes":
+    # si no has iniciado sesion, esa vista ya te manda a login por su
+    # cuenta (LoginRequiredMixin), asi que no hace falta duplicar esa
+    # logica aqui.
+    path(
+        "",
+        RedirectView.as_view(url=reverse_lazy("pacientes:mis-pacientes")),
+        name="home",
+    ),
     path("admin/", admin.site.urls),
     # Each app adds its own include line here under /api/ as its own
     # task wires it in -- do not collapse these into one include.
