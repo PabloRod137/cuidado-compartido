@@ -1,7 +1,8 @@
-// Thin fetch wrapper for the panel React view. Talks to the existing DRF
-// endpoints (apps.panel / apps.seguimiento) over the same session-cookie
-// auth the server-rendered pages use -- there is no separate token/JWT
-// auth in this project (see backend/config/settings/base.py).
+// Envoltorio sencillo sobre fetch para la vista React del panel. Habla
+// con los endpoints de DRF que ya existen (apps.panel / apps.seguimiento)
+// usando la misma autenticación por cookie de sesión que usan las
+// páginas renderizadas por Django -- en este proyecto no hay un sistema
+// aparte de tokens/JWT (ver backend/config/settings/base.py).
 
 // Django manda el token CSRF como cookie legible por JS (no es
 // httpOnly), así que lo sacamos de document.cookie en vez de pedirlo

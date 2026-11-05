@@ -212,7 +212,7 @@ class NotaCreateView(
         return redirect(reverse("seguimiento:listas", args=[self.get_paciente().pk]))
 
 
-# -- Citas (any active cuidador, never the patient) --------------------------
+# -- Citas (cualquier cuidador activo, nunca el paciente) --------------------
 
 
 class CitaCreateView(
@@ -268,7 +268,7 @@ class CitaDeleteView(LoginRequiredMixin, CitaObjetoMixin, EsCuidadorMixin, View)
         return redirect(reverse("seguimiento:listas", args=[paciente.pk]))
 
 
-# -- Aggregate read-only lists (any active cuidador, or the patient) --------
+# -- Listados agregados de solo lectura (cualquier cuidador activo, o el paciente) --
 
 
 class SeguimientoListasView(

@@ -70,8 +70,8 @@ class PacienteCreateView(APIView):
 
 
 class PacienteDetailView(APIView):
-    """GET /api/pacientes/<id>/ -- any active caregiver of this patient,
-    or the patient themself."""
+    """GET /api/pacientes/<id>/ -- cualquier cuidador activo de este
+    paciente, o el propio paciente."""
 
     permission_classes = [IsAuthenticated, EsCuidadorDelPaciente]
 
@@ -82,10 +82,10 @@ class PacienteDetailView(APIView):
 
 
 class PacienteCuidadoresView(APIView):
-    """POST /api/pacientes/<id>/cuidadores/ -- principal caregiver only.
+    """POST /api/pacientes/<id>/cuidadores/ -- solo el cuidador principal.
 
-    Creates a new `User` for the invited caregiver and a secondary
-    `RelacionCuidado` linking them to the patient.
+    Crea un `User` nuevo para el cuidador invitado y una
+    `RelacionCuidado` secundaria que lo vincula con el paciente.
     """
 
     permission_classes = [IsAuthenticated, EsCuidadorPrincipal]
@@ -119,8 +119,8 @@ class PacienteCuidadoresView(APIView):
 
 
 class PacienteAutonomiaView(APIView):
-    """PATCH /api/pacientes/<id>/autonomia/ -- principal caregiver only.
-    Sets `Paciente.puede_autogestionarse`."""
+    """PATCH /api/pacientes/<id>/autonomia/ -- solo el cuidador principal.
+    Cambia `Paciente.puede_autogestionarse`."""
 
     permission_classes = [IsAuthenticated, EsCuidadorPrincipal]
 
@@ -145,8 +145,8 @@ class PacienteAutonomiaView(APIView):
 
 
 class PacienteArchivarView(APIView):
-    """PATCH /api/pacientes/<id>/archivar/ -- principal caregiver only.
-    Sets `Paciente.activo = False`."""
+    """PATCH /api/pacientes/<id>/archivar/ -- solo el cuidador principal.
+    Pone `Paciente.activo = False`."""
 
     permission_classes = [IsAuthenticated, EsCuidadorPrincipal]
 
@@ -165,11 +165,12 @@ class PacienteArchivarView(APIView):
 
 
 class RelacionRevocarView(APIView):
-    """PATCH /api/relaciones/<id>/revocar/ -- principal caregiver only.
+    """PATCH /api/relaciones/<id>/revocar/ -- solo el cuidador principal.
 
-    Sets `RelacionCuidado.activo = False`. Never deletes the row: past
-    `RegistroToma`/`Nota` rows created by that caregiver reference their
-    `User` directly (not the `RelacionCuidado`), and must stay intact.
+    Pone `RelacionCuidado.activo = False`. Nunca borra la fila: las
+    `RegistroToma`/`Nota` que ese cuidador creó en el pasado apuntan
+    directamente a su `User` (no a la `RelacionCuidado`), y tienen que
+    quedar intactas.
     """
 
     permission_classes = [IsAuthenticated, EsCuidadorPrincipal]
@@ -195,11 +196,12 @@ class RelacionRevocarView(APIView):
 
 
 class PacienteAuditoriaView(APIView):
-    """GET /api/pacientes/<id>/auditoria/ -- principal caregiver only.
+    """GET /api/pacientes/<id>/auditoria/ -- solo el cuidador principal.
 
-    Read-only: this view defines only `get`, so POST/PATCH/PUT/DELETE on
-    this path are rejected by DRF with 405 and never reach a write. The
-    log is newest first.
+    Solo lectura: esta vista solo define `get`, así que un
+    POST/PATCH/PUT/DELETE a esta ruta lo rechaza DRF con un 405 y nunca
+    llega a escribir nada. El log se muestra del más reciente al más
+    antiguo.
     """
 
     permission_classes = [IsAuthenticated, EsCuidadorPrincipal]

@@ -1,21 +1,22 @@
-"""Server-rendered (template-based) views for the panel app: the
-printable "informe exportable" (Task 18).
+"""Vistas renderizadas por el servidor (con templates) de la app panel:
+el "informe exportable" imprimible (Task 18).
 
-This is a SEPARATE, parallel surface to `views_api.py`'s DRF
-`PanelDiaView` -- same split as `apps.seguimiento.views` vs
-`views_api.py`. It is a deliberately plain Django template with a
-`@media print` stylesheet, not a server-generated PDF: this project
-avoids WeasyPrint/reportlab/xhtml2pdf-style native dependencies on
-purpose, for deployment reliability. "Exporting" the report means using
-the browser's own Print / Save as PDF on this page.
+Esta es una superficie SEPARADA y paralela a la `PanelDiaView` de DRF
+en `views_api.py` -- la misma separación que hay entre
+`apps.seguimiento.views` y su `views_api.py`. Es, a propósito, una
+plantilla de Django normal con una hoja de estilos `@media print`, no
+un PDF generado en el servidor: este proyecto evita a propósito
+dependencias nativas al estilo WeasyPrint/reportlab/xhtml2pdf, por
+fiabilidad en el despliegue. "Exportar" el informe significa usar el
+Imprimir / Guardar como PDF del propio navegador en esta página.
 
-The permission mixins used below (`PacienteEnPkMixin`,
+Los mixins de permisos usados abajo (`PacienteEnPkMixin`,
 `EsCuidadorDelPacienteMixin`) viven en `apps.pacientes.mixins` -- son
 el mismo mixin que usa `apps.seguimiento.views`, no una copia local, y
 por debajo siguen delegando siempre en `apps.pacientes.permissions`.
-Access here matches `EsCuidadorDelPacienteMixin`'s rule there:
-any active cuidador, or the patient themself, since this is read-only,
-informational access, not a write action.
+El acceso aquí coincide con la regla de `EsCuidadorDelPacienteMixin`:
+cualquier cuidador activo, o el propio paciente, ya que esto es acceso
+de solo lectura, puramente informativo, no una acción de escritura.
 """
 from datetime import timedelta
 
@@ -34,9 +35,9 @@ class InformeView(
 ):
     """GET /pacientes/<id>/informe/
 
-    Printable report for `paciente`: name, the last-30-days adherence
-    percentage (`services.adherencia_ultimo_mes`), and non-deleted
-    notes written in the last 30 days.
+    Informe imprimible de `paciente`: nombre, el porcentaje de
+    adherencia de los últimos 30 días (`services.adherencia_ultimo_mes`)
+    y las notas no eliminadas escritas en esos últimos 30 días.
     """
 
     template_name = "panel/informe.html"
@@ -58,14 +59,15 @@ class PanelAppView(
 ):
     """GET /pacientes/<id>/panel/
 
-    Mounts the React "panel del dia" bundle (Task 19/20) -- a thin HTML
-    shell loading the Vite build's hashed JS/CSS entrypoints
-    (`get_vite_assets`). The bundle itself fetches data client-side from
-    `GET /api/pacientes/<id>/panel/` (`views_api.PanelDiaView`), so this
-    view's own job is just resolving `paciente` for the permission check
-    and passing the current entrypoint filenames to the template. Access
-    matches `InformeView`'s: any active cuidador, or the patient
-    themself.
+    Monta el bundle de React del "panel del día" (Task 19/20) -- un
+    HTML mínimo que carga los puntos de entrada JS/CSS con hash que
+    genera el build de Vite (`get_vite_assets`). El propio bundle pide
+    los datos desde el cliente a `GET /api/pacientes/<id>/panel/`
+    (`views_api.PanelDiaView`), así que el único trabajo de esta vista
+    es resolver `paciente` para la comprobación de permisos y pasarle a
+    la plantilla los nombres de archivo actuales de esos entrypoints.
+    El acceso es el mismo que el de `InformeView`: cualquier cuidador
+    activo, o el propio paciente.
     """
 
     template_name = "panel/index.html"

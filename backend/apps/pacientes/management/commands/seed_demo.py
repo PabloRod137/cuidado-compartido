@@ -69,7 +69,7 @@ class Command(BaseCommand):
             ],
             cita_motivo="Revision de tension arterial",
             cita_dias_desde_hoy=5,
-            # The autonomous patient sometimes logs their own doses.
+            # La paciente autónoma a veces registra ella misma sus tomas.
             registrado_por_paciente=True,
         )
         credentials.extend(cred_rosa)
