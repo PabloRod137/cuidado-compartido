@@ -1,13 +1,16 @@
-"""Tests for the seguimiento app's server-rendered templates (Task 17).
+"""Tests para los templates renderizados en el servidor de la app
+seguimiento (Tarea 17).
 
-These are a SEPARATE surface from `test_api_medicacion.py` /
-`test_api_nota.py` / `test_api_cita.py` (the DRF API, Tasks 10-13): the
-"formularios validados" the grading guide requires. Permission checks
-must reuse the same domain functions as the API
-(`permissions.es_principal`, `es_cuidador`, `puede_registrar`), so these
-tests mirror the API tests' role-based coverage -- medicación/horarios
-CRUD is principal-only, notas are create-only (no edit view at all), and
-citas CRUD is open to any active cuidador (never the patient).
+Son una superficie SEPARADA de `test_api_medicacion.py` /
+`test_api_nota.py` / `test_api_cita.py` (la API de DRF, Tareas 10-13):
+son los "formularios validados" que pide la guía de evaluación. Las
+comprobaciones de permisos tienen que reutilizar las mismas funciones de
+dominio que la API (`permissions.es_principal`, `es_cuidador`,
+`puede_registrar`), así que estos tests calcan la misma cobertura por
+roles que los tests de la API -- el CRUD de medicación/horarios es solo
+para el principal, las notas solo se pueden crear (no hay ninguna vista
+de edición) y el CRUD de citas está abierto a cualquier cuidador activo
+(nunca el paciente).
 """
 import datetime
 
@@ -42,7 +45,7 @@ def _make_secundario(paciente, activo=True):
     return secundario
 
 
-# -- GET/POST /medicacion/nueva/ (principal only) ----------------------------
+# -- GET/POST /medicacion/nueva/ (solo el principal) -------------------------
 
 
 @pytest.mark.django_db
@@ -65,9 +68,9 @@ def test_secundario_gets_403_on_medicacion_crear_form(client):
 
 @pytest.mark.django_db
 def test_cannot_create_medicacion_via_form_for_archived_patient(client):
-    """Review Focus (finding 6 of the final review): archiving a
-    patient (`Paciente.activo=False`) must actually block new writes on
-    the template surface too."""
+    """Foco de revisión (finding 6 de la revisión final): archivar un
+    paciente (`Paciente.activo=False`) también tiene que bloquear de
+    verdad las escrituras nuevas en la superficie de templates."""
     paciente = PacienteFactory(activo=False)
     principal = _make_principal(paciente)
     client.force_login(principal)
@@ -129,7 +132,7 @@ def test_patient_cannot_create_medicacion_via_form(client):
     assert resp.status_code == 403
 
 
-# -- GET/POST /medicacion/<id>/editar/ (principal only) ----------------------
+# -- GET/POST /medicacion/<id>/editar/ (solo el principal) -------------------
 
 
 @pytest.mark.django_db
@@ -173,11 +176,12 @@ def test_secundario_gets_403_on_medicacion_editar_form(client):
 
 @pytest.mark.django_db
 def test_medicacion_editar_rejects_removing_horario_with_history(client):
-    """Review Focus (finding 3 of the final review): submitting the
-    horario formset with an existing horario marked for deletion, when
-    that horario still has `RegistroToma` history, must come back as a
-    clean form error (not a 500) -- and the `dosis` change submitted in
-    the same POST must NOT be partially committed."""
+    """Foco de revisión (finding 3 de la revisión final): si se envía el
+    formset de horarios con un horario existente marcado para borrar, y
+    ese horario todavía tiene historial de `RegistroToma`, tiene que
+    volver como un error de formulario limpio (no un 500) -- y el cambio
+    de `dosis` que se envió en el mismo POST NO se puede quedar guardado
+    a medias."""
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
     medicacion = MedicacionFactory(paciente=paciente, dosis="Vieja dosis")
@@ -205,14 +209,15 @@ def test_medicacion_editar_rejects_removing_horario_with_history(client):
         },
     )
 
-    # Re-rendered with a form error, not a redirect and not a 500.
+    # Se vuelve a renderizar con un error de formulario, no es una
+    # redirección ni un 500.
     assert resp.status_code == 200
     medicacion.refresh_from_db()
     assert medicacion.dosis == "Vieja dosis"
     assert Horario.objects.filter(pk=horario.id).exists()
 
 
-# -- POST /medicacion/<id>/eliminar/ (principal only) ------------------------
+# -- POST /medicacion/<id>/eliminar/ (solo el principal) ---------------------
 
 
 @pytest.mark.django_db
@@ -268,7 +273,7 @@ def test_medicacion_eliminar_rejects_get(client):
     assert resp.status_code == 405
 
 
-# -- GET/POST /notas/nueva/ (puede_registrar; NO edit view exists) -----------
+# -- GET/POST /notas/nueva/ (puede_registrar; NO existe vista de edición) ----
 
 
 @pytest.mark.django_db
@@ -353,13 +358,13 @@ def test_secundario_can_create_nota_via_form(client):
 
 @pytest.mark.django_db
 def test_nota_has_no_edit_url_name():
-    """There must be no reversible URL for editing a Nota at all -- not
-    even a hidden one. `texto` is immutable once created."""
+    """No debe existir ninguna URL "reverseable" para editar una Nota --
+    ni siquiera una oculta. `texto` es inmutable una vez creada."""
     with pytest.raises(Exception):
         reverse("seguimiento:nota_editar", args=[1])
 
 
-# -- GET/POST /citas/nueva/ (any active cuidador, never the patient) ---------
+# -- GET/POST /citas/nueva/ (cualquier cuidador activo, nunca el paciente) ---
 
 
 @pytest.mark.django_db
@@ -430,7 +435,7 @@ def test_patient_cannot_create_cita_via_form_even_if_autonomous(client):
     assert resp.status_code == 403
 
 
-# -- GET/POST /citas/<id>/editar/ and POST /citas/<id>/eliminar/ -------------
+# -- GET/POST /citas/<id>/editar/ y POST /citas/<id>/eliminar/ ---------------
 
 
 @pytest.mark.django_db
@@ -486,7 +491,7 @@ def test_patient_gets_403_on_cita_eliminar(client):
     assert Cita.objects.filter(pk=cita.id).exists()
 
 
-# -- GET /pacientes/<id>/listas/ (any active cuidador, or the patient) -------
+# -- GET /pacientes/<id>/listas/ (cualquier cuidador activo, o el paciente) --
 
 
 @pytest.mark.django_db
@@ -538,8 +543,8 @@ def test_secundario_can_view_listas_but_not_medicacion_edit_links(client):
 
 @pytest.mark.django_db
 def test_can_still_view_listas_for_archived_patient(client):
-    """Read access to an archived patient's history is unaffected --
-    only new writes are blocked."""
+    """El acceso de lectura al historial de un paciente archivado no se
+    ve afectado -- solo se bloquean las escrituras nuevas."""
     paciente = PacienteFactory(activo=False)
     principal = _make_principal(paciente)
     MedicacionFactory(paciente=paciente, farmaco="Metformina")

@@ -1,16 +1,18 @@
-"""Shared pytest fixtures for apps.pacientes tests."""
+"""Fixtures de pytest compartidas por los tests de apps.pacientes."""
 import pytest
 from rest_framework.test import APIClient, APIRequestFactory
 
 
 @pytest.fixture
 def api_rf():
-    """A DRF APIRequestFactory, for building requests passed directly to
-    permission classes' has_object_permission (no URL routing needed)."""
+    """Un APIRequestFactory de DRF, para construir requests que se pasan
+    directamente al has_object_permission de las clases de permisos (sin
+    necesidad de enrutado por URL)."""
     return APIRequestFactory()
 
 
 @pytest.fixture
 def api_client():
-    """A DRF APIClient for exercising the real, URL-routed API views."""
+    """Un APIClient de DRF para probar las vistas reales de la API, con
+    enrutado por URL de verdad."""
     return APIClient()

@@ -1,9 +1,10 @@
-"""Tests for the `seed_demo` management command.
+"""Tests para el comando de gestión `seed_demo`.
 
-This command is what satisfies the guide's "datos de ejemplo y usuarios de
-prueba por rol" requirement: it must be safe to run against an empty
-database (e.g. right after `migrate` on a fresh deploy) and produce data
-realistic enough to actually demo the app.
+Este comando es el que cubre el requisito de la guía de "datos de
+ejemplo y usuarios de prueba por rol": tiene que poder ejecutarse sin
+problemas contra una base de datos vacía (por ejemplo, justo después de
+un `migrate` en un despliegue nuevo) y producir datos lo bastante
+realistas como para hacer una demo de verdad de la app.
 """
 import pytest
 from django.contrib.auth import get_user_model
@@ -29,8 +30,9 @@ def test_seed_demo_gives_every_paciente_a_principal_and_secondary_cuidador():
         relaciones = RelacionCuidado.objects.filter(paciente=paciente, activo=True)
         assert relaciones.filter(rol=RelacionCuidado.Rol.PRINCIPAL).exists()
         assert relaciones.filter(rol=RelacionCuidado.Rol.SECUNDARIO).exists()
-        # Task 9's ruling: the patient's own account is always separate
-        # from either caregiver's account.
+        # Según lo decidido en la Tarea 9: la cuenta propia del paciente
+        # siempre está separada de la cuenta de cualquiera de sus
+        # cuidadores.
         cuidador_ids = set(relaciones.values_list("cuidador_id", flat=True))
         assert paciente.usuario_id not in cuidador_ids
 
@@ -39,8 +41,9 @@ def test_seed_demo_creates_realistic_medication_and_history():
     call_command("seed_demo")
     assert Medicacion.objects.exists()
     assert Horario.objects.exists()
-    # A week of history, with some gaps (not perfect adherence) -- a
-    # demo where every dose was taken on time proves nothing.
+    # Una semana de historial, con algunos huecos (adherencia no
+    # perfecta) -- una demo donde todas las tomas se hicieran a tiempo
+    # no demostraría nada.
     assert RegistroToma.objects.count() > 0
     assert RegistroToma.objects.filter(tomada=False).exists()
     assert RegistroToma.objects.filter(tomada=True).exists()
@@ -55,9 +58,10 @@ def test_seed_demo_creates_notas_and_upcoming_cita():
 
 
 def test_seed_demo_does_not_crash_on_fresh_empty_database(capsys):
-    """Re-running against the same (now populated) database must not
-    crash -- it is fine for it to create a second round of demo data, but
-    it must not raise (e.g. on a stray unique constraint)."""
+    """Volver a ejecutarlo contra la misma base de datos (ya con datos)
+    no tiene que petar -- no pasa nada si crea una segunda ronda de
+    datos de demo, pero no puede lanzar un error (por ejemplo, por
+    chocar con una restricción de unicidad)."""
     call_command("seed_demo")
     call_command("seed_demo")
 

@@ -1,10 +1,13 @@
-"""Tests for the pacientes app's server-rendered templates (Task 16).
+"""Tests para las plantillas renderizadas en servidor de la app de
+pacientes (Tarea 16).
 
-These are a SEPARATE surface from `test_api_pacientes.py` /
-`test_api_auditoria.py` (the DRF API, Tasks 9/14): the "formularios
-validados" the grading guide requires. Permission checks must reuse
-the same domain functions as the API (`permissions.es_principal`), so
-these tests mirror the API tests' 403-for-wrong-role coverage.
+Esta es una superficie SEPARADA de `test_api_pacientes.py` /
+`test_api_auditoria.py` (la API de DRF, Tareas 9/14): son los
+"formularios validados" que pide la guía de evaluación. Las
+comprobaciones de permisos tienen que reutilizar las mismas funciones
+de dominio que la API (`permissions.es_principal`), así que estos
+tests reflejan la misma cobertura de 403-por-rol-incorrecto que los
+tests de la API.
 """
 import datetime
 
@@ -40,7 +43,7 @@ def _make_secundario(paciente, activo=True):
     return secundario
 
 
-# -- GET /pacientes/ ("Mis pacientes" -- finding 2 of the final review) -----
+# -- GET /pacientes/ ("Mis pacientes" -- finding 2 de la revisión final) ---
 
 
 @pytest.mark.django_db
@@ -51,9 +54,10 @@ def test_mis_pacientes_requires_login_redirects_anonymous(client):
 
 @pytest.mark.django_db
 def test_mis_pacientes_is_the_login_redirect_target(client):
-    """Review Focus: before this fix, LOGIN_REDIRECT_URL always sent
-    every role straight to "crear paciente", with no page listing a
-    user's existing patients to navigate from."""
+    """Foco de la revisión: antes de este arreglo, LOGIN_REDIRECT_URL
+    mandaba siempre a cualquier rol directamente a "crear paciente",
+    sin ninguna página que listara los pacientes ya existentes del
+    usuario desde la que navegar."""
     User.objects.create_user(username="ana", password="s3cret-pass-123")
 
     resp = client.post(reverse("login"), {"username": "ana", "password": "s3cret-pass-123"})
@@ -75,7 +79,8 @@ def test_principal_sees_their_patient_with_links_in_mis_pacientes(client):
     assert reverse("seguimiento:listas", args=[paciente.id]).encode() in resp.content
     assert reverse("panel:informe", args=[paciente.id]).encode() in resp.content
     assert reverse("panel:panel-app", args=[paciente.id]).encode() in resp.content
-    # Principal-only management links are offered too.
+    # También se ofrecen los enlaces de gestión que son solo para el
+    # principal.
     assert reverse("pacientes:cuidadores", args=[paciente.id]).encode() in resp.content
     assert reverse("pacientes:auditoria", args=[paciente.id]).encode() in resp.content
 
@@ -91,7 +96,8 @@ def test_secundario_sees_patient_but_not_principal_only_links_in_mis_pacientes(c
     assert resp.status_code == 200
     assert b"Abuelo Pedro" in resp.content
     assert reverse("seguimiento:listas", args=[paciente.id]).encode() in resp.content
-    # Not a principal: no link to cuidador management/auditoria.
+    # No es principal: no hay enlace a la gestión de cuidadores ni a la
+    # auditoría.
     assert reverse("pacientes:auditoria", args=[paciente.id]).encode() not in resp.content
 
 
@@ -115,13 +121,13 @@ def test_user_with_no_patients_sees_empty_state_in_mis_pacientes(client):
     resp = client.get(reverse("pacientes:mis-pacientes"))
 
     assert resp.status_code == 200
-    assert b"Todav" in resp.content  # "Todavia no tienes pacientes..."
+    assert b"Todav" in resp.content  # "Todavia no tienes pacientes..." (el mensaje del estado vacío)
 
 
 @pytest.mark.django_db
 def test_mis_pacientes_never_shows_an_unrelated_users_patient(client):
-    """Cross-user isolation: a caregiver must only ever see their own
-    patients here, never another caregiver's."""
+    """Aislamiento entre usuarios: un cuidador solo debe ver aquí sus
+    propios pacientes, nunca los de otro cuidador."""
     paciente_ajeno = PacienteFactory(nombre="Paciente de Otro")
     _make_principal(paciente_ajeno)
     unrelated = UserFactory()
@@ -145,7 +151,7 @@ def test_revoked_secundario_no_longer_sees_patient_in_mis_pacientes(client):
     assert b"Paciente Revocado" not in resp.content
 
 
-# -- Login / logout (django.contrib.auth.views, our own template) ----------
+# -- Login / logout (django.contrib.auth.views, con nuestra propia plantilla) --
 
 
 @pytest.mark.django_db
@@ -176,7 +182,7 @@ def test_login_with_invalid_credentials_shows_error(client):
     assert resp.status_code == 200
     assert b"<form" in resp.content
     resp2 = client.get(reverse("pacientes:paciente-create"))
-    # Not authenticated: redirected to login.
+    # No está autenticado: se le redirige al login.
     assert resp2.status_code == 302
 
 
@@ -219,8 +225,8 @@ def test_authenticated_user_can_create_paciente(client):
 
     assert resp.status_code == 302
     paciente = Paciente.objects.get(nombre="Abuela Rosa")
-    # The patient has their own, distinct account -- never the
-    # submitting caregiver's (see Task 9's ruling).
+    # El paciente tiene su propia cuenta, distinta -- nunca la del
+    # cuidador que envía el formulario (ver lo decidido en la Tarea 9).
     assert paciente.usuario_id != user.id
     assert paciente.usuario.username == "abuela_rosa"
     relacion = RelacionCuidado.objects.get(paciente=paciente, cuidador=user)
@@ -308,8 +314,8 @@ def test_principal_can_invite_cuidador_via_form(client):
 
 
 # -- GET/POST /pacientes/<id>/autonomia/ -------------------------------------
-# (the two tests explicitly named in the task brief, plus coverage of the
-# success path)
+# (los dos tests que se piden explícitamente en el brief de la tarea,
+# más la cobertura del camino en el que todo sale bien)
 
 
 @pytest.mark.django_db
@@ -461,8 +467,9 @@ def test_auditoria_view_rejects_post(client):
     assert resp.status_code == 405
 
 
-# -- GET /pacientes/<id>/cuidadores/ and POST /pacientes/relaciones/<id>/revocar/
-# (finding 7 of the final review: minimal UI to revoke a secundario's access)
+# -- GET /pacientes/<id>/cuidadores/ y POST /pacientes/relaciones/<id>/revocar/
+# (finding 7 de la revisión final: interfaz mínima para revocar el
+# acceso de un secundario)
 
 
 @pytest.mark.django_db

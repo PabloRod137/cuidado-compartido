@@ -1,4 +1,4 @@
-"""Production settings: secure-by-default, configuration via environment."""
+"""Settings de producción: seguros por defecto, configurados por entorno."""
 from .base import *  # noqa: F401,F403
 from .base import env
 
@@ -6,17 +6,19 @@ DEBUG = False
 
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS")
 
-# HTTPS-only in production (per the plan's Global Constraints and spec
-# section 7): redirect plain HTTP to HTTPS, and never send session or
-# CSRF cookies over an insecure connection.
+# Solo HTTPS en producción (según las Restricciones Globales del plan y
+# la sección 7 de la especificación): se redirige el HTTP normal a
+# HTTPS, y nunca se envían las cookies de sesión o de CSRF por una
+# conexión insegura.
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 
-# Render (and most PaaS providers) terminate TLS at their own proxy and
-# forward the request to this app over plain HTTP, setting
-# `X-Forwarded-Proto` to say the original request was HTTPS. Without
-# this, Django has no way to tell the two apart and treats every
-# request as insecure, redirecting it to HTTPS again -- which the proxy
-# again forwards as plain HTTP, looping forever.
+# Render (y la mayoría de proveedores PaaS) termina el TLS en su propio
+# proxy y le reenvía la petición a esta app por HTTP normal, poniendo
+# la cabecera `X-Forwarded-Proto` para indicar que la petición
+# original sí era HTTPS. Sin esto, Django no tiene forma de distinguir
+# ambos casos y trata cada petición como insegura, redirigiéndola otra
+# vez a HTTPS -- que el proxy vuelve a reenviar como HTTP normal,
+# entrando en un bucle infinito de redirecciones.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

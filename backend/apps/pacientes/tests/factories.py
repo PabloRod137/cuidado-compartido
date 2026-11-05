@@ -1,9 +1,10 @@
-"""Test factories for apps.pacientes.
+"""Factories de test para apps.pacientes.
 
-Kept alongside the app's own tests (rather than a top-level conftest.py)
-so later tasks in other apps can import ``PacienteFactory`` the same way
-they import the ``Paciente`` model itself: ``from apps.pacientes.tests.factories
-import PacienteFactory``.
+Se guardan junto a los propios tests de la app (en vez de en un
+conftest.py de nivel superior) para que tareas posteriores en otras apps
+puedan importar ``PacienteFactory`` igual que importan el propio modelo
+``Paciente``: ``from apps.pacientes.tests.factories import
+PacienteFactory``.
 """
 import factory
 from django.contrib.auth import get_user_model

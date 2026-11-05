@@ -1,14 +1,16 @@
-"""Tests for the printable "informe exportable" view (Task 18).
+"""Tests para la vista del "informe exportable" imprimible (Tarea 18).
 
-This is a server-rendered HTML page (a Django `TemplateView`), SEPARATE
-from `test_api_panel.py`'s DRF `PanelDiaView`. There is deliberately no
-PDF library anywhere in this project: the "export" is the browser's own
-Print to PDF over a `@media print` stylesheet, not a server-generated
-PDF. Permission here mirrors `apps.seguimiento.views`'s
-`EsCuidadorDelPacienteMixin` -- any active cuidador, or the patient
-themself, may view (this is read-only/informational, not a write
-action), so it is MORE permissive than the principal/cuidador-only write
-views from Tasks 16-17.
+Esto es una página HTML renderizada en el servidor (un `TemplateView`
+de Django), SEPARADA de la `PanelDiaView` de DRF que prueba
+`test_api_panel.py`. En este proyecto no hay, a propósito, ninguna
+librería de PDF: el "exportar" es el propio Imprimir a PDF del
+navegador sobre una hoja de estilos `@media print`, no un PDF generado
+en el servidor. Los permisos aquí son un espejo de
+`EsCuidadorDelPacienteMixin` de `apps.seguimiento.views` -- puede ver
+cualquier cuidador activo, o el propio paciente (esto es acceso de
+solo lectura/informativo, no una acción de escritura), así que es MÁS
+permisivo que las vistas de escritura solo para principal/cuidador de
+las Tareas 16-17.
 """
 from datetime import timedelta
 
@@ -43,7 +45,7 @@ def _make_secundario(paciente, activo=True):
     return secundario
 
 
-# -- GET /pacientes/<id>/informe/ --------------------------------------------
+# -- GET /pacientes/<id>/informe/ -------------------------------------------
 
 
 @pytest.mark.django_db

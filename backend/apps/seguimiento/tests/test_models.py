@@ -15,7 +15,7 @@ def test_medicacion_without_fecha_fin_is_indefinida():
 @pytest.mark.django_db
 def test_horario_requires_medicacion():
     with pytest.raises(IntegrityError):
-        Horario.objects.create(hora="08:00")  # no medicacion
+        Horario.objects.create(hora="08:00")  # sin medicacion
 
 
 @pytest.mark.django_db

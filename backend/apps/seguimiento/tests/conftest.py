@@ -1,7 +1,8 @@
-"""Shared pytest fixtures for apps.seguimiento tests.
+"""Fixtures de pytest compartidas para los tests de apps.seguimiento.
 
-Mirrors apps/pacientes/tests/conftest.py -- fixtures aren't visible across
-sibling apps' test directories, so each app's tests/ gets its own copy.
+Es un calco de apps/pacientes/tests/conftest.py -- las fixtures no se ven
+entre los directorios de tests de apps hermanas, así que cada tests/ de
+cada app necesita su propia copia.
 """
 import pytest
 from rest_framework.test import APIClient, APIRequestFactory
@@ -9,12 +10,14 @@ from rest_framework.test import APIClient, APIRequestFactory
 
 @pytest.fixture
 def api_rf():
-    """A DRF APIRequestFactory, for building requests passed directly to
-    permission classes' has_object_permission (no URL routing needed)."""
+    """Un APIRequestFactory de DRF, para construir peticiones que se pasan
+    directamente al has_object_permission de las clases de permisos (no
+    hace falta enrutado por URL)."""
     return APIRequestFactory()
 
 
 @pytest.fixture
 def api_client():
-    """A DRF APIClient for exercising the real, URL-routed API views."""
+    """Un APIClient de DRF para probar de verdad las vistas de la API con
+    su enrutado por URL."""
     return APIClient()

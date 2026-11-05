@@ -1,8 +1,9 @@
-"""Shared pytest fixtures for apps.panel tests.
+"""Fixtures de pytest compartidas para los tests de apps.panel.
 
-Mirrors apps/pacientes/tests/conftest.py and apps/seguimiento/tests/conftest.py
--- fixtures aren't visible across sibling apps' test directories, so each
-app's tests/ gets its own copy.
+Es un espejo de apps/pacientes/tests/conftest.py y
+apps/seguimiento/tests/conftest.py -- las fixtures no se ven entre los
+directorios de tests de apps hermanas, así que cada tests/ de cada app
+necesita su propia copia.
 """
 import pytest
 from rest_framework.test import APIClient
@@ -10,5 +11,6 @@ from rest_framework.test import APIClient
 
 @pytest.fixture
 def api_client():
-    """A DRF APIClient for exercising the real, URL-routed API views."""
+    """Un APIClient de DRF para ejercitar las vistas reales de la API,
+    pasando por el enrutado de URLs."""
     return APIClient()
