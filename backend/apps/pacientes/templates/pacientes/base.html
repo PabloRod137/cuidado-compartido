@@ -1,3 +1,4 @@
+{% load icons %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -9,6 +10,20 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Nunito+Sans:wght@400;600&display=swap" rel="stylesheet">
     <style>
+        /* Transicion entre paginas de Django (no entre componentes de
+           React, eso ya lo hace React por su cuenta). Es una mejora
+           progresiva: los navegadores que no la entienden simplemente
+           ignoran esta regla y navegan como siempre, sin error ni aviso.
+           Se sobreescribe la animacion por defecto del navegador (un
+           cross-fade muy rapido y casi imperceptible) por un deslizamiento
+           con fundido, mas lento y mucho mas facil de notar a simple vista. */
+        @view-transition {
+            navigation: auto;
+        }
+        @keyframes vt-sale-izquierda { to { opacity: 0; transform: translateX(-24px); } }
+        @keyframes vt-entra-derecha { from { opacity: 0; transform: translateX(24px); } }
+        ::view-transition-old(root) { animation: .45s cubic-bezier(.2, .8, .2, 1) both vt-sale-izquierda; }
+        ::view-transition-new(root) { animation: .45s cubic-bezier(.2, .8, .2, 1) both vt-entra-derecha; }
         :root {
             --color-bg: #E1F5EE;
             --color-surface: #FFFFFF;
@@ -58,29 +73,70 @@
             padding: 5px 12px; border-radius: 999px; text-decoration: none;
             font-weight: 600; font-size: .85rem; border: none; cursor: pointer;
             font-family: inherit; line-height: 1.3;
-            transition: background .15s ease, color .15s ease;
+            /* box-shadow/transform explicitos en 0 porque algunas pills son
+               <button> (Cerrar sesion, Eliminar, Revocar) y heredarian, si
+               no, el brillo naranja y el levantamiento pensados para los
+               botones .btn/submit normales -- aqui no pegan con el verde. */
+            box-shadow: none; transform: none;
+            transition: background .15s ease, color .15s ease, box-shadow .15s ease, transform .1s ease;
         }
-        .pill:hover { background: var(--color-primary); color: #fff; }
+        .pill:hover {
+            background: var(--color-primary); color: #fff;
+            box-shadow: 0 6px 16px rgba(15, 110, 86, .4);
+            transform: translateY(-2px);
+        }
+        .pill:active { transform: translateY(0) scale(.95); }
+        .icon { flex-shrink: 0; vertical-align: -3px; margin-right: 2px; }
         .pill-group { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
         /* Pill-danger: destructive actions (eliminar, revocar) -- same shape,
            muted red so they read as "careful" rather than "main action". */
         .pill-danger { background: var(--color-accent-soft); color: #a32d2d; }
-        .pill-danger:hover { background: #a32d2d; color: #fff; }
+        .pill-danger:hover {
+            background: #a32d2d; color: #fff;
+            box-shadow: 0 6px 16px rgba(163, 45, 45, .4);
+            transform: translateY(-2px);
+        }
 
-        /* Btn: solid coral, for the one primary action on a page
-           (nueva medicación/nota/cita, registrar paciente, entrar...). */
+        /* Btn: solid coral, para la unica accion principal de la pagina
+           (nueva medicacion/nota/cita, registrar paciente, entrar...). El
+           pequeno levantamiento al pasar el raton es la unica pista de que
+           esto es "la accion importante de esta pantalla", sin tener que
+           decirlo con texto. */
         a.btn, button.btn {
             display: inline-block; background: var(--color-accent); color: var(--color-accent-soft);
             border: none; border-radius: 8px; padding: .55rem 1.1rem; text-decoration: none;
             font-weight: 600; cursor: pointer; font: inherit;
+            box-shadow: 0 2px 6px rgba(216, 90, 48, .25);
+            transition: opacity .15s ease, box-shadow .15s ease, transform .1s ease;
         }
-        a.btn:hover, button.btn:hover { opacity: .92; }
+        a.btn:hover, button.btn:hover {
+            opacity: .92; box-shadow: 0 8px 20px rgba(216, 90, 48, .45); transform: translateY(-3px) scale(1.02);
+        }
+        a.btn:active, button.btn:active { transform: translateY(0) scale(.97); }
         .card {
             background: var(--color-surface);
             border: 0.5px solid var(--color-border);
             border-radius: 12px;
             padding: 1.25rem 1.5rem;
             margin-bottom: 1.25rem;
+            box-shadow: 0 2px 4px rgba(15, 110, 86, .08), 0 10px 28px rgba(15, 110, 86, .14);
+        }
+        /* Entrada escalonada: cabecera, barra de sesion y tarjeta aparecen
+           una tras otra (no las tres a la vez) para que el efecto se note
+           claramente al cargar cualquier pagina, no solo un parpadeo. */
+        header.brand, nav.session, .card {
+            animation: fade-in-up .55s cubic-bezier(.2, .8, .2, 1) both;
+        }
+        header.brand { animation-delay: 0s; }
+        nav.session { animation-delay: .08s; }
+        .card { animation-delay: .16s; }
+        @keyframes fade-in-up {
+            from { opacity: 0; transform: translateY(18px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            header.brand, nav.session, .card { animation: none; }
+            ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
         }
         h1, h2, h3 { font-family: 'Quicksand', sans-serif; font-weight: 700; color: var(--color-primary); }
         h1 { font-size: 1.6rem; }
@@ -107,8 +163,13 @@
             background: var(--color-accent); color: var(--color-accent-soft);
             border: none; border-radius: 8px; padding: .55rem 1.1rem;
             font: inherit; font-weight: 600; cursor: pointer;
+            box-shadow: 0 2px 6px rgba(216, 90, 48, .25);
+            transition: opacity .15s ease, box-shadow .15s ease, transform .1s ease;
         }
-        button:hover, input[type=submit]:hover { opacity: .92; }
+        button:hover, input[type=submit]:hover {
+            opacity: .92; box-shadow: 0 8px 20px rgba(216, 90, 48, .45); transform: translateY(-3px) scale(1.02);
+        }
+        button:active, input[type=submit]:active { transform: translateY(0) scale(.97); }
         button.secondary {
             background: var(--color-surface); color: var(--color-primary);
             border: 0.5px solid var(--color-primary);
@@ -135,10 +196,10 @@
         {% if user.is_authenticated %}
             <span>Conectado como {{ user.username }}</span>
             <a class="pill" href="{% url 'pacientes:mis-pacientes' %}">Mis pacientes</a>
-            <a class="pill" href="{% url 'pacientes:paciente-create' %}">Nuevo paciente</a>
+            <a class="pill" href="{% url 'pacientes:paciente-create' %}">{% icon "plus" %} Nuevo paciente</a>
             <form action="{% url 'logout' %}" method="post" style="display:inline">
                 {% csrf_token %}
-                <button type="submit" class="pill">Cerrar sesión</button>
+                <button type="submit" class="pill">{% icon "arrow-left" %} Cerrar sesión</button>
             </form>
         {% else %}
             <a class="pill" href="{% url 'login' %}">Iniciar sesión</a>

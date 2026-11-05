@@ -1,4 +1,5 @@
 {% extends "pacientes/base.html" %}
+{% load icons %}
 
 {% block title %}Mis pacientes{% endblock %}
 
@@ -38,5 +39,5 @@
     {% else %}
         <p>Todavía no tienes pacientes asociados.</p>
     {% endif %}
-    <p><a class="btn" href="{% url 'pacientes:paciente-create' %}">Registrar nuevo paciente</a></p>
+    <p><a class="btn" href="{% url 'pacientes:paciente-create' %}">{% icon "plus" %} Registrar nuevo paciente</a></p>
 {% endblock %}

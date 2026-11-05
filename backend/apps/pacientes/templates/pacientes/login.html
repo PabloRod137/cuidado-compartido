@@ -1,4 +1,5 @@
 {% extends "pacientes/base.html" %}
+{% load icons %}
 
 {% block title %}Iniciar sesión{% endblock %}
 
@@ -14,6 +15,6 @@
     <form method="post">
         {% csrf_token %}
         {{ form.as_p }}
-        <button type="submit">Entrar</button>
+        <button type="submit">{% icon "check" %} Entrar</button>
     </form>
 {% endblock %}
