@@ -78,3 +78,32 @@
   color: #0F6E56;
   margin: 0;
 }
+
+.panel .adherencia-tendencia {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  color: #5F5E5A;
+}
+
+.panel .deshacer-toma {
+  margin: 0;
+}
+
+.panel .deshacer-toma button {
+  background: transparent;
+  color: #0F6E56;
+  border: 0.5px solid #0F6E56;
+}
+
+.skeleton-line {
+  height: 60px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #E1F5EE 25%, #CDE9DF 37%, #E1F5EE 63%);
+  background-size: 400% 100%;
+  animation: skeleton-pulse 1.4s ease infinite;
+}
+
+@keyframes skeleton-pulse {
+  0% { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}

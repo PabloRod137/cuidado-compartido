@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import "./Panel.css";
-import { getPanel, registrarToma } from "./api.js";
+import { getPanel, registrarToma, undoRegistrarToma } from "./api.js";
 
 // Pinta las cuatro secciones de GET /api/pacientes/<id>/panel/
 // (apps.panel.views_api.PanelDiaView): tomas pendientes (con un botón
@@ -50,26 +50,37 @@ function TomasPendientes({ tomas, tomaErrors, onRegistrar }) {
   );
 }
 
-function Adherencia({ valor }) {
+const TENDENCIA_TEXTO = {
+  mejor: "↑ mejor que la semana pasada",
+  peor: "↓ peor que la semana pasada",
+  igual: "→ igual que la semana pasada",
+};
+
+function Adherencia({ valor, tendencia }) {
   return (
     <section aria-labelledby="adherencia-heading">
       <h2 id="adherencia-heading">Adherencia (ultimos 7 dias)</h2>
       <p className="adherencia-valor">{valor}%</p>
+      <p className="adherencia-tendencia">{TENDENCIA_TEXTO[tendencia] ?? tendencia}</p>
     </section>
   );
 }
 
-function ProximaCita({ cita }) {
+function ProximasCitas({ citas }) {
   return (
     <section aria-labelledby="proxima-cita-heading">
-      <h2 id="proxima-cita-heading">Proxima cita</h2>
-      {cita ? (
-        <p>
-          {cita.motivo} - {formatFechaHora(cita.fecha_hora)}
-          {cita.lugar ? ` - ${cita.lugar}` : ""}
-        </p>
-      ) : (
+      <h2 id="proxima-cita-heading">Proximas citas</h2>
+      {citas.length === 0 ? (
         <p>Ninguna.</p>
+      ) : (
+        <ul>
+          {citas.map((cita) => (
+            <li key={cita.id}>
+              {cita.motivo} - {formatFechaHora(cita.fecha_hora)}
+              {cita.lugar ? ` - ${cita.lugar}` : ""}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );
@@ -96,6 +107,8 @@ export default function Panel({ pacienteId }) {
   const [panel, setPanel] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [tomaErrors, setTomaErrors] = useState({});
+  const [ultimaRegistrada, setUltimaRegistrada] = useState(null);
+  const [undoError, setUndoError] = useState(null);
 
   useEffect(() => {
     // `cancelled` evita el típico warning de React "no actualices el
@@ -144,12 +157,18 @@ export default function Panel({ pacienteId }) {
       // volver a pedir todo el panel. Es una sola toma, el servidor ya
       // confirmó que se guardó bien, y así la pantalla responde al
       // instante sin un segundo viaje de red.
+      const toma = panel.tomas_pendientes.find((t) => t.horario_id === horarioId);
       setPanel((prev) => ({
         ...prev,
         tomas_pendientes: prev.tomas_pendientes.filter(
-          (toma) => toma.horario_id !== horarioId,
+          (t) => t.horario_id !== horarioId,
         ),
       }));
+      // Solo se puede deshacer la última toma registrada (ver el
+      // backend, RegistrarTomaView.delete): guardar aquí una sola
+      // "última registrada" refleja esa misma regla en el cliente.
+      setUndoError(null);
+      setUltimaRegistrada(toma);
     } catch {
       setTomaErrors((prev) => ({
         ...prev,
@@ -158,12 +177,35 @@ export default function Panel({ pacienteId }) {
     }
   }
 
+  async function handleDeshacer() {
+    if (!ultimaRegistrada) return;
+    try {
+      const response = await undoRegistrarToma(ultimaRegistrada.horario_id);
+      if (!response.ok) {
+        throw new Error(`undoRegistrarToma failed: ${response.status}`);
+      }
+      setPanel((prev) => ({
+        ...prev,
+        tomas_pendientes: [...prev.tomas_pendientes, ultimaRegistrada],
+      }));
+      setUltimaRegistrada(null);
+    } catch {
+      setUndoError("No se pudo deshacer la toma. Intentalo de nuevo.");
+    }
+  }
+
   if (loadError) {
     return <p className="panel-error">{loadError}</p>;
   }
 
   if (!panel) {
-    return <p>Cargando panel del dia...</p>;
+    return (
+      <div className="panel">
+        <div className="skeleton-line" />
+        <div className="skeleton-line" />
+        <div className="skeleton-line" />
+      </div>
+    );
   }
 
   return (
@@ -173,8 +215,16 @@ export default function Panel({ pacienteId }) {
         tomaErrors={tomaErrors}
         onRegistrar={handleRegistrar}
       />
-      <Adherencia valor={panel.adherencia_7_dias} />
-      <ProximaCita cita={panel.proxima_cita} />
+      {ultimaRegistrada && (
+        <p className="deshacer-toma">
+          <button type="button" onClick={handleDeshacer}>
+            Deshacer
+          </button>
+          {undoError && <span className="toma-error"> {undoError}</span>}
+        </p>
+      )}
+      <Adherencia valor={panel.adherencia_7_dias} tendencia={panel.adherencia_tendencia} />
+      <ProximasCitas citas={panel.proximas_citas} />
       <NotasRecientes notas={panel.notas_recientes} />
     </div>
   );

@@ -47,3 +47,17 @@ export async function registrarToma(horarioId) {
     },
   });
 }
+
+// DELETE /api/horarios/<horarioId>/registrar/ -- deshace la toma de hoy
+// que tú mismo registraste (mismo recurso que registrarToma, otro
+// método). Mismo criterio que registrarToma: no comprobamos
+// response.ok aquí, eso lo decide quien llame.
+export async function undoRegistrarToma(horarioId) {
+  return fetch(`/api/horarios/${horarioId}/registrar/`, {
+    method: "DELETE",
+    credentials: "include",
+    headers: {
+      "X-CSRFToken": getCsrfToken(),
+    },
+  });
+}
