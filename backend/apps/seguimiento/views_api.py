@@ -195,6 +195,9 @@ class NotaListCreateView(APIView):
         self.check_object_permissions(request, paciente)
 
         notas = Nota.objects.filter(paciente=paciente, eliminada=False)
+        notas = services.filtrar_notas_por_fecha(
+            notas, request.GET.get("desde"), request.GET.get("hasta")
+        )
         return Response(NotaSerializer(notas, many=True).data)
 
     def post(self, request, pk):

@@ -18,6 +18,7 @@ from datetime import timedelta
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 
 from apps.seguimiento.models import Horario, RegistroToma
 
@@ -192,3 +193,19 @@ def adherencia_tendencia(paciente):
     if diferencia < -5:
         return "peor"
     return "igual"
+
+
+def filtrar_notas_por_fecha(queryset, desde=None, hasta=None):
+    """Aplica un filtro opcional de rango de fechas sobre `creado_en` de
+    un queryset de `Nota`. Una fecha mal formada se ignora (no se aplica
+    ese límite); si el rango queda invertido (`desde` > `hasta`), Django
+    simplemente no encuentra nada, sin lanzar ningún error."""
+    if desde:
+        parsed = parse_date(desde)
+        if parsed:
+            queryset = queryset.filter(creado_en__date__gte=parsed)
+    if hasta:
+        parsed = parse_date(hasta)
+        if parsed:
+            queryset = queryset.filter(creado_en__date__lte=parsed)
+    return queryset

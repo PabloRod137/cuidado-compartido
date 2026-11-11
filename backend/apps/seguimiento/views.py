@@ -38,6 +38,7 @@ from apps.pacientes.mixins import (
     RequierePacienteActivoMixin,
 )
 from apps.pacientes.permissions import es_cuidador, es_principal, puede_registrar
+from apps.seguimiento import services
 from apps.seguimiento.forms import CitaForm, HorarioFormSet, MedicacionForm, NotaForm
 from apps.seguimiento.models import Cita, Medicacion, Nota
 
@@ -294,9 +295,12 @@ class SeguimientoListasView(
         context["medicaciones"] = Medicacion.objects.filter(
             paciente=paciente
         ).prefetch_related("horarios")
-        context["notas"] = Nota.objects.filter(
-            paciente=paciente, eliminada=False
-        ).order_by("-creado_en")
+        notas = Nota.objects.filter(paciente=paciente, eliminada=False).order_by(
+            "-creado_en"
+        )
+        context["notas"] = services.filtrar_notas_por_fecha(
+            notas, self.request.GET.get("desde"), self.request.GET.get("hasta")
+        )
         context["citas"] = Cita.objects.filter(paciente=paciente)
         context["puede_gestionar_medicacion"] = es_principal(
             self.request.user, paciente

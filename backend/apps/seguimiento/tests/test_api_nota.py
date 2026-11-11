@@ -9,6 +9,8 @@ cuidador principal (a diferencia de la regla de creación de
 `PuedeRegistrar`, que también deja pasar a un paciente autónomo y a
 cualquier cuidador activo).
 """
+import datetime
+
 import pytest
 
 from apps.pacientes.models import RelacionCuidado
@@ -368,3 +370,63 @@ def test_soft_delete_requires_authentication(api_client):
     resp = api_client.patch(f"/api/notas/{nota.id}/eliminar/")
 
     assert resp.status_code in (401, 403)
+
+
+# -- Filtro de notas por fecha (?desde=&hasta=) ------------------------------
+
+
+@pytest.mark.django_db
+def test_filtro_de_notas_por_fecha_en_la_api(api_client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    dentro = NotaFactory(paciente=paciente, texto="Dentro del rango")
+    Nota.objects.filter(pk=dentro.pk).update(
+        creado_en=datetime.datetime(2026, 11, 3, tzinfo=datetime.timezone.utc)
+    )
+    fuera = NotaFactory(paciente=paciente, texto="Fuera del rango")
+    Nota.objects.filter(pk=fuera.pk).update(
+        creado_en=datetime.datetime(2026, 10, 1, tzinfo=datetime.timezone.utc)
+    )
+    api_client.force_authenticate(principal)
+
+    resp = api_client.get(
+        f"/api/pacientes/{paciente.id}/notas/",
+        {"desde": "2026-11-01", "hasta": "2026-11-05"},
+    )
+
+    assert resp.status_code == 200
+    textos = [n["texto"] for n in resp.data]
+    assert "Dentro del rango" in textos
+    assert "Fuera del rango" not in textos
+
+
+@pytest.mark.django_db
+def test_filtro_con_rango_invertido_no_rompe_la_vista(api_client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    NotaFactory(paciente=paciente)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.get(
+        f"/api/pacientes/{paciente.id}/notas/",
+        {"desde": "2026-11-10", "hasta": "2026-11-01"},
+    )
+
+    assert resp.status_code == 200
+    assert resp.data == []
+
+
+@pytest.mark.django_db
+def test_filtro_con_fecha_mal_formada_se_ignora(api_client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    NotaFactory(paciente=paciente)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.get(
+        f"/api/pacientes/{paciente.id}/notas/",
+        {"desde": "no-es-una-fecha"},
+    )
+
+    assert resp.status_code == 200
+    assert len(resp.data) == 1

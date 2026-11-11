@@ -598,3 +598,27 @@ def test_listas_excludes_soft_deleted_notas(client):
 
     assert resp.status_code == 200
     assert b"Nota eliminada" not in resp.content
+
+
+@pytest.mark.django_db
+def test_listas_filtra_notas_por_fecha(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    dentro = NotaFactory(paciente=paciente, texto="Nota de dentro")
+    Nota.objects.filter(pk=dentro.pk).update(
+        creado_en=datetime.datetime(2026, 11, 3, tzinfo=datetime.timezone.utc)
+    )
+    fuera = NotaFactory(paciente=paciente, texto="Nota de fuera")
+    Nota.objects.filter(pk=fuera.pk).update(
+        creado_en=datetime.datetime(2026, 10, 1, tzinfo=datetime.timezone.utc)
+    )
+    client.force_login(principal)
+
+    resp = client.get(
+        reverse("seguimiento:listas", args=[paciente.id]),
+        {"desde": "2026-11-01", "hasta": "2026-11-05"},
+    )
+
+    assert resp.status_code == 200
+    assert b"Nota de dentro" in resp.content
+    assert b"Nota de fuera" not in resp.content
