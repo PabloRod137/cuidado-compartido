@@ -58,11 +58,11 @@ def tomas_pendientes_hoy(paciente):
     ]
 
 
-def _adherencia_en_periodo(paciente, dias):
-    """Porcentaje de adherencia de `paciente` en los últimos `dias` días
-    (hoy incluido): `tomadas / esperadas * 100`, redondeado a 1 decimal.
-    Devuelve `0.0` si no se esperaba ninguna toma (sin horarios
-    activos).
+def _adherencia_en_periodo(paciente, dias, hasta=None):
+    """Porcentaje de adherencia de `paciente` en los `dias` días hasta
+    `hasta` inclusive (si no se indica, hasta hoy): `tomadas / esperadas
+    * 100`, redondeado a 1 decimal. Devuelve `0.0` si no se esperaba
+    ninguna toma (sin horarios activos).
 
     Punto importante, y motivo de un bug real que hubo que arreglar:
     "esperadas" y "tomadas" tienen que salir siempre del mismo conjunto
@@ -84,13 +84,13 @@ def _adherencia_en_periodo(paciente, dias):
     se puede hacer con los datos que tenemos, pero es una simplificación
     consciente, no un descuido.
     """
-    today = timezone.localdate()
-    desde = today - timedelta(days=dias - 1)
+    hasta = hasta or timezone.localdate()
+    desde = hasta - timedelta(days=dias - 1)
 
     esperadas = 0
     tomadas = 0
     dia = desde
-    while dia <= today:
+    while dia <= hasta:
         horario_ids = list(_horarios_activos(paciente, dia).values_list("id", flat=True))
         esperadas += len(horario_ids)
         if horario_ids:
@@ -161,3 +161,34 @@ def registrar_toma(horario, usuario, fecha=None):
         raise ValidationError(
             "Ya existe un registro de toma para este horario en esta fecha."
         )
+
+
+def adherencia_tendencia(paciente):
+    """Compara la adherencia de los últimos 7 días con la de los 7 días
+    anteriores a esos (días 8-14): "mejor", "igual" o "peor".
+
+    Un margen de ±5 puntos cuenta como "igual" -- evita que una
+    diferencia de un par de décimas, fruto del redondeo, se lea como una
+    mejora o un empeoramiento real. Si en el periodo anterior no había
+    ningún horario activo (por ejemplo, la medicación empezó hace menos
+    de una semana), no hay con qué comparar: se devuelve "igual" en vez
+    de inventar una tendencia a partir de un periodo vacío.
+    """
+    today = timezone.localdate()
+    hace_una_semana = today - timedelta(days=7)
+
+    hubo_horarios_en_periodo_anterior = any(
+        _horarios_activos(paciente, hace_una_semana - timedelta(days=i)).exists()
+        for i in range(7)
+    )
+    if not hubo_horarios_en_periodo_anterior:
+        return "igual"
+
+    actual = _adherencia_en_periodo(paciente, 7)
+    anterior = _adherencia_en_periodo(paciente, 7, hasta=hace_una_semana)
+    diferencia = actual - anterior
+    if diferencia > 5:
+        return "mejor"
+    if diferencia < -5:
+        return "peor"
+    return "igual"
