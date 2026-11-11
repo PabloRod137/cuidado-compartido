@@ -26,4 +26,9 @@ urlpatterns = [
         views.CuidadorRevocarView.as_view(),
         name="relacion-revocar",
     ),
+    path(
+        "<int:pk>/archivar/",
+        views.PacienteArchivarToggleView.as_view(),
+        name="paciente-archivar",
+    ),
 ]

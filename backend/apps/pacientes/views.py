@@ -13,7 +13,7 @@ justo después del cambio, en el mismo método -- igual que hace
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.generic import FormView, ListView, TemplateView, View
 
@@ -307,3 +307,34 @@ class CuidadorRevocarView(LoginRequiredMixin, RelacionEsPrincipalMixin, View):
         )
         messages.success(request, f"Acceso de {relacion.cuidador.username} revocado.")
         return redirect(reverse("pacientes:cuidadores", args=[paciente.pk]))
+
+
+class PacienteArchivarToggleView(LoginRequiredMixin, PacienteEsPrincipalMixin, View):
+    """GET/POST /pacientes/<id>/archivar/ -- solo el principal.
+
+    Pantalla de confirmación antes de archivar o reactivar un paciente
+    (`Paciente.activo`): no es un botón de un solo clic, porque archivar
+    tiene consecuencias (el paciente deja de salir como activo, aunque su
+    historial se conserva intacto). El mismo botón sirve para reactivar,
+    según el estado actual.
+    """
+
+    template_name = "pacientes/paciente_archivar_confirm.html"
+
+    def get(self, request, *args, **kwargs):
+        paciente = self.get_paciente()
+        return render(request, self.template_name, {"paciente": paciente})
+
+    def post(self, request, *args, **kwargs):
+        paciente = self.get_paciente()
+        paciente.activo = not paciente.activo
+        paciente.save(update_fields=["activo"])
+        registrar_auditoria(
+            actor=request.user,
+            paciente=paciente,
+            accion=LogAuditoria.Accion.ARCHIVAR_PACIENTE,
+            detalle=f"activo -> {paciente.activo}",
+        )
+        mensaje = "reactivado" if paciente.activo else "archivado"
+        messages.success(request, f"Paciente {mensaje}.")
+        return redirect(reverse("pacientes:mis-pacientes"))

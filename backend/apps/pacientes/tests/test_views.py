@@ -557,3 +557,58 @@ def test_secundario_cannot_revoke_via_template_action(client):
     assert resp.status_code == 403
     relacion_principal.refresh_from_db()
     assert relacion_principal.activo is True
+
+
+# -- GET/POST /pacientes/<id>/archivar/ --------------------------------------
+
+
+@pytest.mark.django_db
+def test_principal_puede_ver_confirmacion_de_archivar(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:paciente-archivar", args=[paciente.id]))
+
+    assert resp.status_code == 200
+
+
+@pytest.mark.django_db
+def test_secundario_no_puede_archivar(client):
+    paciente = PacienteFactory()
+    _make_principal(paciente)
+    secundario = _make_secundario(paciente)
+    client.force_login(secundario)
+
+    resp = client.post(reverse("pacientes:paciente-archivar", args=[paciente.id]))
+
+    assert resp.status_code == 403
+
+
+@pytest.mark.django_db
+def test_post_archiva_y_registra_auditoria(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.post(reverse("pacientes:paciente-archivar", args=[paciente.id]))
+
+    paciente.refresh_from_db()
+    assert resp.status_code == 302
+    assert paciente.activo is False
+    assert LogAuditoria.objects.filter(
+        paciente=paciente, accion=LogAuditoria.Accion.ARCHIVAR_PACIENTE
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_post_reactiva_un_paciente_archivado(client):
+    paciente = PacienteFactory(activo=False)
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.post(reverse("pacientes:paciente-archivar", args=[paciente.id]))
+
+    paciente.refresh_from_db()
+    assert resp.status_code == 302
+    assert paciente.activo is True
