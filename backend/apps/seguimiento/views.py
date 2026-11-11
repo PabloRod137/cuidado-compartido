@@ -25,6 +25,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404, redirect
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.urls import reverse
 from django.views.generic import CreateView, TemplateView, UpdateView, View
 
@@ -209,6 +210,11 @@ class NotaCreateView(
         form.instance.autor = self.request.user
         self.object = form.save()
         messages.success(self.request, "Nota registrada.")
+        next_url = self.request.POST.get("next")
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url, allowed_hosts={self.request.get_host()}
+        ):
+            return redirect(next_url)
         return redirect(reverse("seguimiento:listas", args=[self.get_paciente().pk]))
 
 

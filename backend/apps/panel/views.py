@@ -18,15 +18,17 @@ El acceso aquí coincide con la regla de `EsCuidadorDelPacienteMixin`:
 cualquier cuidador activo, o el propio paciente, ya que esto es acceso
 de solo lectura, puramente informativo, no una acción de escritura.
 """
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.utils import timezone
 from django.views.generic import TemplateView
 
 from apps.pacientes.mixins import EsCuidadorDelPacienteMixin, PacienteEnPkMixin
+from apps.pacientes.permissions import es_principal, puede_registrar
 from apps.panel.vite_assets import get_vite_assets
 from apps.seguimiento import services
+from apps.seguimiento.forms import NotaForm
 from apps.seguimiento.models import Nota
 
 
@@ -75,6 +77,17 @@ class PanelAppView(
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         paciente = self.get_paciente()
+        hoy = date.today()
+        nacimiento = paciente.fecha_nacimiento
+        edad = hoy.year - nacimiento.year - ((hoy.month, hoy.day) < (nacimiento.month, nacimiento.day))
         context["paciente"] = paciente
         context["vite"] = get_vite_assets()
+        context["edad"] = edad
+        context["rol_actual"] = (
+            "Paciente" if paciente.usuario_id == self.request.user.id
+            else "Cuidador principal" if es_principal(self.request.user, paciente)
+            else "Cuidador secundario"
+        )
+        context["puede_anotar"] = puede_registrar(self.request.user, paciente)
+        context["nota_form"] = NotaForm()
         return context

@@ -325,6 +325,37 @@ def test_autonomous_patient_can_create_own_nota_via_form(client):
 
 
 @pytest.mark.django_db
+def test_crear_nota_respeta_next_hacia_el_panel(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+    panel_url = reverse("panel:panel-app", args=[paciente.id])
+
+    resp = client.post(
+        reverse("seguimiento:nota_crear", args=[paciente.id]),
+        {"texto": "Nota desde el panel", "next": panel_url},
+    )
+
+    assert resp.status_code == 302
+    assert resp.url == panel_url
+
+
+@pytest.mark.django_db
+def test_crear_nota_ignora_un_next_externo(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.post(
+        reverse("seguimiento:nota_crear", args=[paciente.id]),
+        {"texto": "Nota con next raro", "next": "https://evil.example/"},
+    )
+
+    assert resp.status_code == 302
+    assert resp.url == reverse("seguimiento:listas", args=[paciente.id])
+
+
+@pytest.mark.django_db
 def test_principal_can_create_nota_via_form(client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
