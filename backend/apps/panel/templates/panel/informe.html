@@ -19,6 +19,7 @@
 {% endblock %}
 
 {% block content %}
+    {% include "pacientes/_volver_panel.html" %}
     <h1>Informe de {{ paciente.nombre }}</h1>
     <p>Generado el {% now "d/m/Y H:i" %}.</p>
 

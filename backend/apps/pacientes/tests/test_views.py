@@ -467,6 +467,17 @@ def test_auditoria_view_rejects_post(client):
     assert resp.status_code == 405
 
 
+@pytest.mark.django_db
+def test_historial_tiene_enlace_de_vuelta_al_panel(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:auditoria", args=[paciente.id]))
+
+    assert reverse("panel:panel-app", args=[paciente.id]).encode() in resp.content
+
+
 # -- GET /pacientes/<id>/cuidadores/ y POST /pacientes/relaciones/<id>/revocar/
 # (finding 7 de la revisión final: interfaz mínima para revocar el
 # acceso de un secundario)

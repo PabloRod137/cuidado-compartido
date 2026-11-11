@@ -3,6 +3,7 @@
 {% block title %}Historial de {{ paciente.nombre }}{% endblock %}
 
 {% block content %}
+    {% include "pacientes/_volver_panel.html" %}
     <h1>Historial de {{ paciente.nombre }}</h1>
     {% if logs %}
         <table>
