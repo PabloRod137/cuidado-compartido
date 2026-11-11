@@ -31,4 +31,9 @@ urlpatterns = [
         views.PacienteArchivarToggleView.as_view(),
         name="paciente-archivar",
     ),
+    path(
+        "relaciones/<int:pk>/ascender/",
+        views.CuidadorAscenderView.as_view(),
+        name="relacion-ascender",
+    ),
 ]

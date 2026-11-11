@@ -21,10 +21,16 @@
                         <td>{{ relacion.get_rol_display }}</td>
                         <td>
                             {% if relacion.rol == "secundario" %}
-                                <form action="{% url 'pacientes:relacion-revocar' relacion.pk %}" method="post" style="display:inline">
-                                    {% csrf_token %}
-                                    <button type="submit" class="pill pill-danger">Revocar</button>
-                                </form>
+                                <div class="pill-group">
+                                    <form action="{% url 'pacientes:relacion-ascender' relacion.pk %}" method="post" style="display:inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="pill">Ascender a principal</button>
+                                    </form>
+                                    <form action="{% url 'pacientes:relacion-revocar' relacion.pk %}" method="post" style="display:inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="pill pill-danger">Revocar</button>
+                                    </form>
+                                </div>
                             {% endif %}
                         </td>
                     </tr>

@@ -313,6 +313,29 @@ class CuidadorRevocarView(LoginRequiredMixin, RelacionEsPrincipalMixin, View):
         return redirect(reverse("pacientes:cuidadores", args=[paciente.pk]))
 
 
+class CuidadorAscenderView(LoginRequiredMixin, RelacionEsPrincipalMixin, View):
+    """POST /pacientes/relaciones/<id>/ascender/ -- solo el principal.
+
+    Asciende un cuidador secundario a principal. No hay límite de
+    principales simultáneos por paciente (decisión de diseño original),
+    así que esto solo añade una forma de llegar a ese estado desde la
+    interfaz, antes solo alcanzable editando el admin de Django a mano.
+    """
+
+    def post(self, request, *args, **kwargs):
+        relacion = self.get_relacion()
+        relacion.rol = RelacionCuidado.Rol.PRINCIPAL
+        relacion.save(update_fields=["rol"])
+        registrar_auditoria(
+            actor=request.user,
+            paciente=relacion.paciente,
+            accion=LogAuditoria.Accion.ASCENDER_CUIDADOR,
+            detalle=f"Ascendido: {relacion.cuidador.username}",
+        )
+        messages.success(request, f"{relacion.cuidador.username} ahora es cuidador principal.")
+        return redirect(reverse("pacientes:cuidadores", args=[relacion.paciente.pk]))
+
+
 class PacienteArchivarToggleView(LoginRequiredMixin, PacienteEsPrincipalMixin, View):
     """GET/POST /pacientes/<id>/archivar/ -- solo el principal.
 

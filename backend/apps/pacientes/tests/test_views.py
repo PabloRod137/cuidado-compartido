@@ -598,6 +598,61 @@ def test_secundario_cannot_revoke_via_template_action(client):
     assert relacion_principal.activo is True
 
 
+# -- POST /pacientes/relaciones/<id>/ascender/ -------------------------------
+
+
+@pytest.mark.django_db
+def test_principal_puede_ascender_a_secundario(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    secundario = _make_secundario(paciente)
+    relacion = RelacionCuidado.objects.get(paciente=paciente, cuidador=secundario)
+    client.force_login(principal)
+
+    resp = client.post(reverse("pacientes:relacion-ascender", args=[relacion.id]))
+
+    relacion.refresh_from_db()
+    assert resp.status_code == 302
+    assert relacion.rol == RelacionCuidado.Rol.PRINCIPAL
+    assert LogAuditoria.objects.filter(
+        paciente=paciente, accion=LogAuditoria.Accion.ASCENDER_CUIDADOR
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_secundario_no_puede_ascender_a_nadie(client):
+    paciente = PacienteFactory()
+    _make_principal(paciente)
+    secundario = _make_secundario(paciente)
+    otro_secundario = _make_secundario(paciente)
+    relacion = RelacionCuidado.objects.get(paciente=paciente, cuidador=otro_secundario)
+    client.force_login(secundario)
+
+    resp = client.post(reverse("pacientes:relacion-ascender", args=[relacion.id]))
+
+    assert resp.status_code == 403
+    relacion.refresh_from_db()
+    assert relacion.rol == RelacionCuidado.Rol.SECUNDARIO
+
+
+@pytest.mark.django_db
+def test_no_se_puede_ascender_una_relacion_de_otro_paciente(client):
+    paciente_propio = PacienteFactory()
+    principal = _make_principal(paciente_propio)
+    paciente_ajeno = PacienteFactory()
+    secundario_ajeno = _make_secundario(paciente_ajeno)
+    relacion_ajena = RelacionCuidado.objects.get(
+        paciente=paciente_ajeno, cuidador=secundario_ajeno
+    )
+    client.force_login(principal)
+
+    resp = client.post(reverse("pacientes:relacion-ascender", args=[relacion_ajena.id]))
+
+    assert resp.status_code == 403
+    relacion_ajena.refresh_from_db()
+    assert relacion_ajena.rol == RelacionCuidado.Rol.SECUNDARIO
+
+
 # -- GET/POST /pacientes/<id>/archivar/ --------------------------------------
 
 
