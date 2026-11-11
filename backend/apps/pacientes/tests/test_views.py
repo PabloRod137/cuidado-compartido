@@ -140,6 +140,22 @@ def test_mis_pacientes_never_shows_an_unrelated_users_patient(client):
 
 
 @pytest.mark.django_db
+def test_mis_pacientes_enlaza_al_panel_por_nombre(client):
+    paciente = PacienteFactory(nombre="Abuela Rosa")
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:mis-pacientes"))
+
+    assert resp.status_code == 200
+    assert reverse("panel:panel-app", args=[paciente.id]).encode() in resp.content
+    assert "Seguimiento clínico".encode() in resp.content
+    assert b"Cuidadores y permisos" in resp.content
+    assert "Informe para el médico".encode() in resp.content
+    assert "Historial de cambios".encode() in resp.content
+
+
+@pytest.mark.django_db
 def test_revoked_secundario_no_longer_sees_patient_in_mis_pacientes(client):
     paciente = PacienteFactory(nombre="Paciente Revocado")
     secundario = _make_secundario(paciente, activo=False)
