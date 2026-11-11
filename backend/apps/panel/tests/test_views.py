@@ -72,6 +72,23 @@ def test_paciente_autonomo_ve_rol_paciente_y_puede_anotar(client):
 
 
 @pytest.mark.django_db
+def test_paciente_archivado_no_muestra_nota_rapida(client):
+    """Hallazgo de la revisión final: archivar a un paciente bloquea la
+    creación de notas nuevas (`RequierePacienteActivoMixin` en
+    `NotaCreateView`), pero antes de este fix el hub seguía mostrando el
+    formulario -- el principal lo rellenaba y se encontraba con un 403
+    al enviarlo."""
+    paciente = PacienteFactory(activo=False)
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("panel:panel-app", args=[paciente.id]))
+
+    assert resp.context["puede_anotar"] is False
+    assert b"Guardar nota" not in resp.content
+
+
+@pytest.mark.django_db
 def test_secundario_no_ve_enlaces_solo_de_principal(client):
     paciente = PacienteFactory()
     _make_principal(paciente)

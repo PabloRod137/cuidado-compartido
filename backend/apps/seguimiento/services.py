@@ -195,17 +195,30 @@ def adherencia_tendencia(paciente):
     return "igual"
 
 
+def _parse_fecha_segura(valor):
+    """Como `parse_date`, pero nunca lanza: una fecha con el formato
+    correcto (AAAA-MM-DD) pero imposible -- "2026-02-30" -- no devuelve
+    `None` como un formato mal escrito, lanza `ValueError`. Aquí se
+    trata exactamente igual que cualquier otra fecha inválida: se
+    ignora en vez de tumbar la vista con un 500."""
+    try:
+        return parse_date(valor)
+    except ValueError:
+        return None
+
+
 def filtrar_notas_por_fecha(queryset, desde=None, hasta=None):
     """Aplica un filtro opcional de rango de fechas sobre `creado_en` de
-    un queryset de `Nota`. Una fecha mal formada se ignora (no se aplica
-    ese límite); si el rango queda invertido (`desde` > `hasta`), Django
-    simplemente no encuentra nada, sin lanzar ningún error."""
+    un queryset de `Nota`. Una fecha mal formada o imposible se ignora
+    (no se aplica ese límite); si el rango queda invertido (`desde` >
+    `hasta`), Django simplemente no encuentra nada, sin lanzar ningún
+    error."""
     if desde:
-        parsed = parse_date(desde)
+        parsed = _parse_fecha_segura(desde)
         if parsed:
             queryset = queryset.filter(creado_en__date__gte=parsed)
     if hasta:
-        parsed = parse_date(hasta)
+        parsed = _parse_fecha_segura(hasta)
         if parsed:
             queryset = queryset.filter(creado_en__date__lte=parsed)
     return queryset

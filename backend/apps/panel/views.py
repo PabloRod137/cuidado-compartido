@@ -25,7 +25,7 @@ from django.utils import timezone
 from django.views.generic import TemplateView
 
 from apps.pacientes.mixins import EsCuidadorDelPacienteMixin, PacienteEnPkMixin
-from apps.pacientes.permissions import es_principal, puede_registrar
+from apps.pacientes.permissions import es_principal, paciente_activo, puede_registrar
 from apps.panel.vite_assets import get_vite_assets
 from apps.seguimiento import services
 from apps.seguimiento.forms import NotaForm
@@ -88,6 +88,13 @@ class PanelAppView(
             else "Cuidador principal" if es_principal(self.request.user, paciente)
             else "Cuidador secundario"
         )
-        context["puede_anotar"] = puede_registrar(self.request.user, paciente)
+        # No basta con `puede_registrar`: un paciente archivado bloquea
+        # la creación de notas nuevas (`RequierePacienteActivoMixin` en
+        # `NotaCreateView`), así que el formulario tampoco debe
+        # aparecer aquí -- si no, el principal lo rellena y se
+        # encuentra con un 403 al enviarlo.
+        context["puede_anotar"] = puede_registrar(
+            self.request.user, paciente
+        ) and paciente_activo(paciente)
         context["nota_form"] = NotaForm()
         return context

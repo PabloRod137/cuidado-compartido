@@ -601,6 +601,17 @@ def test_listas_excludes_soft_deleted_notas(client):
 
 
 @pytest.mark.django_db
+def test_listas_tiene_enlace_de_vuelta_al_panel(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("seguimiento:listas", args=[paciente.id]))
+
+    assert reverse("panel:panel-app", args=[paciente.id]).encode() in resp.content
+
+
+@pytest.mark.django_db
 def test_listas_filtra_notas_por_fecha(client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
@@ -622,3 +633,19 @@ def test_listas_filtra_notas_por_fecha(client):
     assert resp.status_code == 200
     assert b"Nota de dentro" in resp.content
     assert b"Nota de fuera" not in resp.content
+
+
+@pytest.mark.django_db
+def test_listas_filtro_con_fecha_imposible_no_rompe_la_vista(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    NotaFactory(paciente=paciente, texto="Nota cualquiera")
+    client.force_login(principal)
+
+    resp = client.get(
+        reverse("seguimiento:listas", args=[paciente.id]),
+        {"desde": "2026-02-30"},
+    )
+
+    assert resp.status_code == 200
+    assert b"Nota cualquiera" in resp.content

@@ -532,6 +532,56 @@ def test_principal_sees_principal_and_secundario_in_cuidadores_list(client):
 
 
 @pytest.mark.django_db
+def test_cuidador_form_tiene_enlace_de_vuelta_al_panel(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:cuidador-create", args=[paciente.id]))
+
+    assert reverse("panel:panel-app", args=[paciente.id]).encode() in resp.content
+
+
+@pytest.mark.django_db
+def test_autonomia_tiene_enlace_de_vuelta_al_panel(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:autonomia", args=[paciente.id]))
+
+    assert reverse("panel:panel-app", args=[paciente.id]).encode() in resp.content
+
+
+@pytest.mark.django_db
+def test_cuidadores_y_permisos_usa_la_etiqueta_consistente_con_el_hub(client):
+    """Hallazgo de la revisión final: el pill de 'Cuidadores y permisos'
+    seguía diciendo 'Ver auditoría' en vez de 'Historial de cambios',
+    el mismo tipo de inconsistencia (misma URL, dos nombres distintos
+    en dos pantallas) que esta ronda se propuso arreglar."""
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:cuidadores", args=[paciente.id]))
+
+    assert b"Historial de cambios" in resp.content
+    assert b"Ver auditor" not in resp.content
+
+
+@pytest.mark.django_db
+def test_cuidador_form_usa_la_etiqueta_consistente_con_el_hub(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:cuidador-create", args=[paciente.id]))
+
+    assert b"Historial de cambios" in resp.content
+    assert b"Ver historial" not in resp.content
+
+
+@pytest.mark.django_db
 def test_cuidadores_incluye_formulario_de_autonomia(client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)

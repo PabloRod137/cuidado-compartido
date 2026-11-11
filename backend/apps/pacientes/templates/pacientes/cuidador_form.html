@@ -3,6 +3,7 @@
 {% block title %}Invitar cuidador{% endblock %}
 
 {% block content %}
+    {% include "pacientes/_volver_panel.html" %}
     <h1>Invitar cuidador para {{ paciente.nombre }}</h1>
     <form method="post">
         {% csrf_token %}
@@ -11,7 +12,7 @@
         <button type="submit">Invitar</button>
     </form>
     <div class="pill-group">
-        <a class="pill" href="{% url 'pacientes:auditoria' paciente.pk %}">Ver historial</a>
+        <a class="pill" href="{% url 'pacientes:auditoria' paciente.pk %}">Historial de cambios</a>
         <a class="pill" href="{% url 'pacientes:cuidadores' paciente.pk %}">Cuidadores y permisos</a>
     </div>
 {% endblock %}

@@ -430,3 +430,23 @@ def test_filtro_con_fecha_mal_formada_se_ignora(api_client):
 
     assert resp.status_code == 200
     assert len(resp.data) == 1
+
+
+@pytest.mark.django_db
+def test_filtro_con_fecha_imposible_no_rompe_la_vista(api_client):
+    """Hallazgo de la revisión final: '2026-02-30' tiene el formato
+    correcto (AAAA-MM-DD) pero no es un día real -- `parse_date` no
+    devuelve `None` para esto, lanza `ValueError`. Si no se captura,
+    la vista responde con un 500 en vez de ignorar el filtro."""
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    NotaFactory(paciente=paciente)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.get(
+        f"/api/pacientes/{paciente.id}/notas/",
+        {"desde": "2026-02-30"},
+    )
+
+    assert resp.status_code == 200
+    assert len(resp.data) == 1
