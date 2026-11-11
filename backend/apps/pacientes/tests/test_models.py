@@ -1,8 +1,12 @@
 import pytest
 from django.db.models import ProtectedError
 
-from apps.pacientes.models import RelacionCuidado
+from apps.pacientes.models import LogAuditoria, RelacionCuidado
 from apps.pacientes.tests.factories import PacienteFactory
+
+
+def test_ascender_cuidador_es_una_accion_valida():
+    assert LogAuditoria.Accion.ASCENDER_CUIDADOR == "ascender_cuidador"
 
 
 @pytest.mark.django_db
