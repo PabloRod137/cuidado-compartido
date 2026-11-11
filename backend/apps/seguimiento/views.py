@@ -86,7 +86,7 @@ class CitaObjetoMixin:
         return self.get_cita().paciente
 
 
-# -- Medicación/horarios (principal only) ------------------------------------
+# -- Medicación/horarios (solo el principal) ---------------------------------
 
 
 class MedicacionFormMixin:
@@ -187,7 +187,7 @@ class MedicacionDeleteView(
         return redirect(reverse("seguimiento:listas", args=[paciente.pk]))
 
 
-# -- Notas (create-only; NO edit view anywhere) ------------------------------
+# -- Notas (solo creación; NO existe ninguna vista de edición) ---------------
 
 
 class NotaCreateView(
