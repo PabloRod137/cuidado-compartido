@@ -19,6 +19,7 @@ permiso `EsCuidadorActivo`; el paciente se queda solo con el GET.
 """
 from django.core.exceptions import ValidationError
 from django.db.models import ProtectedError
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
@@ -34,7 +35,7 @@ from apps.pacientes.api_permissions import (
 )
 from apps.pacientes.models import Paciente
 from apps.seguimiento import services
-from apps.seguimiento.models import Cita, Horario, Medicacion, Nota
+from apps.seguimiento.models import Cita, Horario, Medicacion, Nota, RegistroToma
 from apps.seguimiento.serializers import (
     CitaSerializer,
     MedicacionSerializer,
@@ -152,6 +153,26 @@ class RegistrarTomaView(APIView):
         return Response(
             RegistroTomaSerializer(registro).data, status=status.HTTP_201_CREATED
         )
+
+    def delete(self, request, pk):
+        """Deshace la toma de hoy de `horario`, solo si fuiste tú quien
+        la registró. `RegistroToma` tiene `unique_together =
+        ("horario", "fecha")`, así que solo puede existir una fila por
+        horario y día -- "la tuya, de hoy" y "la última tuya de hoy" son,
+        por construcción, la misma fila."""
+        horario = get_object_or_404(Horario, pk=pk)
+        paciente = horario.medicacion.paciente
+        self.check_object_permissions(request, paciente)
+
+        registro = RegistroToma.objects.filter(
+            horario=horario,
+            fecha=timezone.localdate(),
+            registrado_por=request.user,
+        ).first()
+        if registro is None:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        registro.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class NotaListCreateView(APIView):
