@@ -12,6 +12,6 @@
     </form>
     <div class="pill-group">
         <a class="pill" href="{% url 'pacientes:auditoria' paciente.pk %}">Ver historial</a>
-        <a class="pill" href="{% url 'pacientes:autonomia' paciente.pk %}">Gestionar autonomía</a>
+        <a class="pill" href="{% url 'pacientes:cuidadores' paciente.pk %}">Cuidadores y permisos</a>
     </div>
 {% endblock %}

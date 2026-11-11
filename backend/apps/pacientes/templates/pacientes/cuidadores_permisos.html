@@ -1,9 +1,10 @@
 {% extends "pacientes/base.html" %}
 
-{% block title %}Cuidadores de {{ paciente.nombre }}{% endblock %}
+{% block title %}Cuidadores y permisos de {{ paciente.nombre }}{% endblock %}
 
 {% block content %}
-    <h1>Cuidadores de {{ paciente.nombre }}</h1>
+    {% include "pacientes/_volver_panel.html" %}
+    <h1>Cuidadores y permisos de {{ paciente.nombre }}</h1>
     {% if relaciones %}
         <table>
             <thead>
@@ -33,9 +34,16 @@
     {% else %}
         <p>Sin cuidadores activos.</p>
     {% endif %}
+
+    <h2>Autonomía</h2>
+    <form method="post" action="{% url 'pacientes:autonomia' paciente.pk %}">
+        {% csrf_token %}
+        {{ autonomia_form.as_p }}
+        <button type="submit">Guardar</button>
+    </form>
+
     <div class="pill-group">
         <a class="btn" href="{% url 'pacientes:cuidador-create' paciente.pk %}">Invitar cuidador</a>
-        <a class="pill" href="{% url 'pacientes:autonomia' paciente.pk %}">Gestionar autonomía</a>
         <a class="pill" href="{% url 'pacientes:auditoria' paciente.pk %}">Ver auditoría</a>
     </div>
 {% endblock %}

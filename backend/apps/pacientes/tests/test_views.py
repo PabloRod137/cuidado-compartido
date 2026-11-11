@@ -516,6 +516,45 @@ def test_principal_sees_principal_and_secundario_in_cuidadores_list(client):
 
 
 @pytest.mark.django_db
+def test_cuidadores_incluye_formulario_de_autonomia(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:cuidadores", args=[paciente.id]))
+
+    assert resp.status_code == 200
+    assert "autonomia_form" in resp.context
+
+
+@pytest.mark.django_db
+def test_secundario_no_accede_a_cuidadores_y_permisos(client):
+    paciente = PacienteFactory()
+    _make_principal(paciente)
+    secundario = _make_secundario(paciente)
+    client.force_login(secundario)
+
+    resp = client.get(reverse("pacientes:cuidadores", args=[paciente.id]))
+
+    assert resp.status_code == 403
+
+
+@pytest.mark.django_db
+def test_guardar_autonomia_redirige_a_cuidadores(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.post(
+        reverse("pacientes:autonomia", args=[paciente.id]),
+        {"puede_autogestionarse": True},
+    )
+
+    assert resp.status_code == 302
+    assert resp.url == reverse("pacientes:cuidadores", args=[paciente.id])
+
+
+@pytest.mark.django_db
 def test_principal_can_revoke_secundario_via_template_action(client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)

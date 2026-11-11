@@ -200,7 +200,7 @@ class AutonomiaUpdateView(LoginRequiredMixin, PacienteEsPrincipalMixin, FormView
             detalle=f"{valor_anterior} -> {valor_nuevo}",
         )
         messages.success(self.request, "Autonomía actualizada.")
-        return redirect(reverse("pacientes:autonomia", args=[paciente.pk]))
+        return redirect(reverse("pacientes:cuidadores", args=[paciente.pk]))
 
 
 class AuditoriaListView(LoginRequiredMixin, PacienteEsPrincipalMixin, ListView):
@@ -227,16 +227,17 @@ class AuditoriaListView(LoginRequiredMixin, PacienteEsPrincipalMixin, ListView):
 
 class CuidadoresListView(LoginRequiredMixin, PacienteEsPrincipalMixin, ListView):
     """Lista los cuidadores activos de un paciente (principal y
-    secundarios). Solo el principal -- mismo acceso que `AuditoriaListView`.
+    secundarios), fusionada con la gestión de autonomía en una sola
+    pantalla "Cuidadores y permisos". Solo el principal.
 
-    La única acción que se ofrece desde aquí es revocar a un cuidador
-    SECUNDARIO (`CuidadorRevocarView`, más abajo): añadir un segundo
-    principal todavía no tiene interfaz -- es una carencia conocida y
-    deliberada, no un despiste (quedó anotada como tal en la revisión
-    final del proyecto, hallazgo 7).
+    Las acciones que se ofrecen desde aquí son: ascender un secundario a
+    principal (`CuidadorAscenderView`), revocar a un cuidador SECUNDARIO
+    (`CuidadorRevocarView`) y cambiar la autonomía del paciente (el
+    formulario de aquí apunta a `AutonomiaUpdateView`, que sigue siendo
+    la vista que procesa el `POST`).
     """
 
-    template_name = "pacientes/cuidadores_list.html"
+    template_name = "pacientes/cuidadores_permisos.html"
     context_object_name = "relaciones"
 
     def get_queryset(self):
@@ -249,6 +250,9 @@ class CuidadoresListView(LoginRequiredMixin, PacienteEsPrincipalMixin, ListView)
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["paciente"] = self.get_paciente()
+        context["autonomia_form"] = AutonomiaForm(
+            initial={"puede_autogestionarse": self.get_paciente().puede_autogestionarse}
+        )
         return context
 
 
