@@ -3,6 +3,7 @@
 {% block title %}Historial de {{ paciente.nombre }}{% endblock %}
 
 {% block content %}
+    {% include "pacientes/_volver_panel.html" %}
     <h1>Historial de {{ paciente.nombre }}</h1>
     {% if logs %}
         <table>
@@ -29,8 +30,7 @@
         <p>Sin eventos registrados.</p>
     {% endif %}
     <div class="pill-group">
-        <a class="pill" href="{% url 'pacientes:cuidadores' paciente.pk %}">Gestionar cuidadores</a>
+        <a class="pill" href="{% url 'pacientes:cuidadores' paciente.pk %}">Cuidadores y permisos</a>
         <a class="pill" href="{% url 'pacientes:cuidador-create' paciente.pk %}">Invitar cuidador</a>
-        <a class="pill" href="{% url 'pacientes:autonomia' paciente.pk %}">Gestionar autonomía</a>
     </div>
 {% endblock %}

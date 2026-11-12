@@ -1,4 +1,4 @@
-{% load static %}
+{% load static icons %}
 <!doctype html>
 <html lang="es">
   <head>
@@ -21,6 +21,22 @@
       .panel-topbar .wordmark { font-family: 'Quicksand', sans-serif; font-weight: 700; font-size: 15px; color: #2C2C2A; }
       .panel-topbar .back { font-family: 'Nunito Sans', sans-serif; font-size: 14px; font-weight: 600; color: #0F6E56; text-decoration: none; }
       .panel-topbar .back:hover { text-decoration: underline; }
+      .ficha-paciente {
+        background: #FFFFFF; border: 0.5px solid #CDE9DF; border-radius: 12px;
+        padding: 1.25rem 1.5rem; margin-bottom: 1.25rem;
+        box-shadow: 0 2px 4px rgba(15, 110, 86, .08), 0 10px 28px rgba(15, 110, 86, .14);
+      }
+      .ficha-paciente h1 { font-family: 'Quicksand', sans-serif; font-weight: 700; color: #0F6E56; font-size: 1.4rem; margin: 0 0 .4rem; }
+      .ficha-paciente p { margin: .2rem 0; color: #5F5E5A; font-size: .9rem; }
+      .panel-nav { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.25rem; }
+      .panel-nav a {
+        display: inline-flex; align-items: center; gap: 4px;
+        background: #CDE9DF; color: #0F6E56; padding: 5px 12px; border-radius: 999px;
+        text-decoration: none; font-weight: 600; font-size: .85rem;
+      }
+      .panel-nav a:hover { background: #0F6E56; color: #fff; }
+      .nota-rapida { background: #FFFFFF; border: 0.5px solid #CDE9DF; border-radius: 12px; padding: 1.25rem 1.5rem; margin-bottom: 1.25rem; }
+      .nota-rapida button { background: #D85A30; color: #FAECE7; border: none; border-radius: 8px; padding: .55rem 1.1rem; font-weight: 600; cursor: pointer; }
     </style>
   </head>
   <body>
@@ -38,6 +54,28 @@
         </a>
         <a class="back" href="{% url 'pacientes:mis-pacientes' %}">&larr; Mis pacientes</a>
       </div>
+      <div class="ficha-paciente">
+        <h1>{{ paciente.nombre }}</h1>
+        <p>{{ edad }} años · {{ rol_actual }}{% if not paciente.activo %} · Archivado{% endif %}</p>
+        {% if paciente.condiciones_cronicas %}<p>{{ paciente.condiciones_cronicas }}</p>{% endif %}
+      </div>
+      <nav class="panel-nav">
+        <a href="{% url 'seguimiento:listas' paciente.pk %}">{% icon "document" %} Seguimiento clínico</a>
+        <a href="{% url 'panel:informe' paciente.pk %}">{% icon "document" %} Informe para el médico</a>
+        {% if rol_actual == "Cuidador principal" %}
+          <a href="{% url 'pacientes:cuidadores' paciente.pk %}">{% icon "users" %} Cuidadores y permisos</a>
+          <a href="{% url 'pacientes:auditoria' paciente.pk %}">{% icon "history" %} Historial de cambios</a>
+          <a href="{% url 'pacientes:paciente-archivar' paciente.pk %}">{% icon "calendar" %} {% if paciente.activo %}Archivar{% else %}Reactivar{% endif %}</a>
+        {% endif %}
+      </nav>
+      {% if puede_anotar %}
+      <form method="post" action="{% url 'seguimiento:nota_crear' paciente.pk %}" class="nota-rapida">
+        {% csrf_token %}
+        {{ nota_form.as_p }}
+        <input type="hidden" name="next" value="{% url 'panel:panel-app' paciente.pk %}">
+        <button type="submit">Guardar nota</button>
+      </form>
+      {% endif %}
       <!--
         Mount point for the React panel bundle (frontend/src/main.jsx).
         data-paciente-id lets the bundle know which paciente's panel to

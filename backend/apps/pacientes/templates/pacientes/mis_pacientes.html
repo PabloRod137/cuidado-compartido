@@ -6,36 +6,24 @@
 {% block content %}
     <h1>Mis pacientes</h1>
     {% if filas %}
-        <table>
-            <thead>
-                <tr>
-                    <th>Paciente</th>
-                    <th>Enlaces</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for fila in filas %}
-                    <tr>
-                        <td>
-                            {{ fila.paciente.nombre }}
-                            {% if not fila.paciente.activo %}(archivado){% endif %}
-                        </td>
-                        <td>
-                            <div class="pill-group">
-                                <a class="pill" href="{% url 'seguimiento:listas' fila.paciente.pk %}">Listas</a>
-                                <a class="pill" href="{% url 'panel:informe' fila.paciente.pk %}">Informe</a>
-                                <a class="pill" href="{% url 'panel:panel-app' fila.paciente.pk %}">Panel</a>
-                                {% if fila.es_principal %}
-                                    <a class="pill" href="{% url 'pacientes:cuidadores' fila.paciente.pk %}">Cuidadores</a>
-                                    <a class="pill" href="{% url 'pacientes:autonomia' fila.paciente.pk %}">Autonomía</a>
-                                    <a class="pill" href="{% url 'pacientes:auditoria' fila.paciente.pk %}">Auditoría</a>
-                                {% endif %}
-                            </div>
-                        </td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+        <div class="patient-grid">
+            {% for fila in filas %}
+                <div class="patient-card">
+                    <h2>
+                        <a href="{% url 'panel:panel-app' fila.paciente.pk %}">{{ fila.paciente.nombre }}</a>
+                        {% if not fila.paciente.activo %}(archivado){% endif %}
+                    </h2>
+                    <div class="pill-group">
+                        <a class="pill" href="{% url 'seguimiento:listas' fila.paciente.pk %}">Seguimiento clínico</a>
+                        <a class="pill" href="{% url 'panel:informe' fila.paciente.pk %}">Informe para el médico</a>
+                        {% if fila.es_principal %}
+                            <a class="pill" href="{% url 'pacientes:cuidadores' fila.paciente.pk %}">Cuidadores y permisos</a>
+                            <a class="pill" href="{% url 'pacientes:auditoria' fila.paciente.pk %}">Historial de cambios</a>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
     {% else %}
         <p>Todavía no tienes pacientes asociados.</p>
     {% endif %}

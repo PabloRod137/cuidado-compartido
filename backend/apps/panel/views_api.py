@@ -34,9 +34,12 @@ class PanelDiaView(APIView):
       (`services.tomas_pendientes_hoy`).
     - `adherencia_7_dias`: la adherencia de los últimos 7 días
       (`services.adherencia_ultimos_7_dias`).
-    - `proxima_cita`: la `Cita` más próxima cuya `fecha_hora` caiga
-      dentro de los próximos 7 días (desde ahora, inclusive, hasta +7
-      días), o `null` si no hay ninguna.
+    - `adherencia_tendencia`: "mejor"/"igual"/"peor" frente a los 7 días
+      anteriores (`services.adherencia_tendencia`).
+    - `proximas_citas`: hasta 3 `Cita`s cuya `fecha_hora` caiga dentro
+      de los próximos 7 días (desde ahora, inclusive, hasta +7 días),
+      ordenadas de más próxima a más lejana -- lista vacía si no hay
+      ninguna.
     - `notas_recientes`: las últimas 5 `Nota`s no marcadas como
       `eliminada`, de más reciente a más antigua.
 
@@ -51,15 +54,11 @@ class PanelDiaView(APIView):
         self.check_object_permissions(request, paciente)
 
         ahora = timezone.now()
-        proxima_cita = (
-            Cita.objects.filter(
-                paciente=paciente,
-                fecha_hora__gte=ahora,
-                fecha_hora__lte=ahora + timedelta(days=7),
-            )
-            .order_by("fecha_hora")
-            .first()
-        )
+        proximas_citas = Cita.objects.filter(
+            paciente=paciente,
+            fecha_hora__gte=ahora,
+            fecha_hora__lte=ahora + timedelta(days=7),
+        ).order_by("fecha_hora")[:3]
 
         notas_recientes = Nota.objects.filter(
             paciente=paciente, eliminada=False
@@ -68,7 +67,8 @@ class PanelDiaView(APIView):
         data = {
             "tomas_pendientes": services.tomas_pendientes_hoy(paciente),
             "adherencia_7_dias": services.adherencia_ultimos_7_dias(paciente),
-            "proxima_cita": proxima_cita,
+            "adherencia_tendencia": services.adherencia_tendencia(paciente),
+            "proximas_citas": proximas_citas,
             "notas_recientes": notas_recientes,
         }
         return Response(PanelDiaSerializer(data).data)

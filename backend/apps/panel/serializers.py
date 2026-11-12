@@ -24,12 +24,13 @@ class TomaPendienteSerializer(serializers.Serializer):
 class PanelDiaSerializer(serializers.Serializer):
     """Forma agregada de solo lectura para `GET /api/pacientes/<id>/panel/`.
 
-    `proxima_cita` y `notas_recientes` reutilizan `CitaSerializer` /
+    `proximas_citas` y `notas_recientes` reutilizan `CitaSerializer` /
     `NotaSerializer` de `apps.seguimiento` en vez de redefinir sus
     campos aquí otra vez.
     """
 
     tomas_pendientes = TomaPendienteSerializer(many=True)
     adherencia_7_dias = serializers.FloatField()
-    proxima_cita = CitaSerializer(allow_null=True)
+    adherencia_tendencia = serializers.CharField()
+    proximas_citas = CitaSerializer(many=True)
     notas_recientes = NotaSerializer(many=True)

@@ -67,7 +67,7 @@ def test_panel_includes_pending_tomas_and_adherence(api_client):
 
 
 @pytest.mark.django_db
-def test_panel_proxima_cita_present_when_within_7_days(api_client):
+def test_panel_proximas_citas_present_when_within_7_days(api_client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
     cita = CitaFactory(
@@ -80,13 +80,13 @@ def test_panel_proxima_cita_present_when_within_7_days(api_client):
     resp = api_client.get(f"/api/pacientes/{paciente.id}/panel/")
 
     assert resp.status_code == 200
-    assert resp.data["proxima_cita"] is not None
-    assert resp.data["proxima_cita"]["id"] == cita.id
-    assert resp.data["proxima_cita"]["motivo"] == "Revision cardiologia"
+    ids = [c["id"] for c in resp.data["proximas_citas"]]
+    assert ids == [cita.id]
+    assert resp.data["proximas_citas"][0]["motivo"] == "Revision cardiologia"
 
 
 @pytest.mark.django_db
-def test_panel_proxima_cita_picks_earliest_when_several_within_7_days(api_client):
+def test_panel_proximas_citas_ordered_earliest_first(api_client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
     lejana = CitaFactory(
@@ -100,11 +100,26 @@ def test_panel_proxima_cita_picks_earliest_when_several_within_7_days(api_client
     resp = api_client.get(f"/api/pacientes/{paciente.id}/panel/")
 
     assert resp.status_code == 200
-    assert resp.data["proxima_cita"]["id"] == cercana.id
+    ids = [c["id"] for c in resp.data["proximas_citas"]]
+    assert ids == [cercana.id, lejana.id]
 
 
 @pytest.mark.django_db
-def test_panel_proxima_cita_present_at_exact_upper_bound(api_client, monkeypatch):
+def test_panel_proximas_citas_limited_to_3(api_client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    for i in range(4):
+        CitaFactory(paciente=paciente, fecha_hora=timezone.now() + timedelta(days=i + 1))
+    api_client.force_authenticate(principal)
+
+    resp = api_client.get(f"/api/pacientes/{paciente.id}/panel/")
+
+    assert resp.status_code == 200
+    assert len(resp.data["proximas_citas"]) == 3
+
+
+@pytest.mark.django_db
+def test_panel_proximas_citas_present_at_exact_upper_bound(api_client, monkeypatch):
     """Una cita exactamente en ahora + 7 días SÍ se incluye (el límite
     superior es inclusive).
 
@@ -123,12 +138,12 @@ def test_panel_proxima_cita_present_at_exact_upper_bound(api_client, monkeypatch
     resp = api_client.get(f"/api/pacientes/{paciente.id}/panel/")
 
     assert resp.status_code == 200
-    assert resp.data["proxima_cita"] is not None
-    assert resp.data["proxima_cita"]["id"] == cita.id
+    ids = [c["id"] for c in resp.data["proximas_citas"]]
+    assert ids == [cita.id]
 
 
 @pytest.mark.django_db
-def test_panel_proxima_cita_null_just_past_upper_bound(api_client, monkeypatch):
+def test_panel_proximas_citas_excludes_just_past_upper_bound(api_client, monkeypatch):
     """Una cita un segundo después de ahora + 7 días NO se incluye.
 
     Misma técnica del "ahora" congelado que en el test del límite
@@ -150,11 +165,11 @@ def test_panel_proxima_cita_null_just_past_upper_bound(api_client, monkeypatch):
     resp = api_client.get(f"/api/pacientes/{paciente.id}/panel/")
 
     assert resp.status_code == 200
-    assert resp.data["proxima_cita"] is None
+    assert resp.data["proximas_citas"] == []
 
 
 @pytest.mark.django_db
-def test_panel_proxima_cita_present_at_exact_lower_bound(api_client, monkeypatch):
+def test_panel_proximas_citas_present_at_exact_lower_bound(api_client, monkeypatch):
     """Una cita exactamente en ahora SÍ se incluye (el límite inferior
     es inclusive, no exclusivo).
 
@@ -173,12 +188,12 @@ def test_panel_proxima_cita_present_at_exact_lower_bound(api_client, monkeypatch
     resp = api_client.get(f"/api/pacientes/{paciente.id}/panel/")
 
     assert resp.status_code == 200
-    assert resp.data["proxima_cita"] is not None
-    assert resp.data["proxima_cita"]["id"] == cita.id
+    ids = [c["id"] for c in resp.data["proximas_citas"]]
+    assert ids == [cita.id]
 
 
 @pytest.mark.django_db
-def test_panel_proxima_cita_null_when_none_within_7_days(api_client):
+def test_panel_proximas_citas_empty_when_none_within_7_days(api_client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
     # Fuera de la ventana de 7 días: demasiado lejos en el futuro y en el pasado.
@@ -189,11 +204,11 @@ def test_panel_proxima_cita_null_when_none_within_7_days(api_client):
     resp = api_client.get(f"/api/pacientes/{paciente.id}/panel/")
 
     assert resp.status_code == 200
-    assert resp.data["proxima_cita"] is None
+    assert resp.data["proximas_citas"] == []
 
 
 @pytest.mark.django_db
-def test_panel_proxima_cita_null_when_no_citas_at_all(api_client):
+def test_panel_proximas_citas_empty_when_no_citas_at_all(api_client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
     api_client.force_authenticate(principal)
@@ -201,7 +216,19 @@ def test_panel_proxima_cita_null_when_no_citas_at_all(api_client):
     resp = api_client.get(f"/api/pacientes/{paciente.id}/panel/")
 
     assert resp.status_code == 200
-    assert resp.data["proxima_cita"] is None
+    assert resp.data["proximas_citas"] == []
+
+
+@pytest.mark.django_db
+def test_panel_incluye_tendencia_de_adherencia(api_client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    api_client.force_authenticate(principal)
+
+    resp = api_client.get(f"/api/pacientes/{paciente.id}/panel/")
+
+    assert resp.status_code == 200
+    assert resp.data["adherencia_tendencia"] in {"mejor", "igual", "peor"}
 
 
 @pytest.mark.django_db

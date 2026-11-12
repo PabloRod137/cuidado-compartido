@@ -130,6 +130,17 @@ def test_informe_excludes_soft_deleted_notes(client):
 
 
 @pytest.mark.django_db
+def test_informe_tiene_enlace_de_vuelta_al_panel(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("panel:informe", args=[paciente.id]))
+
+    assert reverse("panel:panel-app", args=[paciente.id]).encode() in resp.content
+
+
+@pytest.mark.django_db
 def test_informe_excludes_notes_older_than_30_days(client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)

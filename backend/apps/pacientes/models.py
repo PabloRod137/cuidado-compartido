@@ -83,6 +83,7 @@ class LogAuditoria(models.Model):
         RETIRAR_CUIDADOR = "retirar_cuidador", "Retirar cuidador"
         CAMBIAR_AUTONOMIA = "cambiar_autonomia", "Cambiar autonomía"
         ARCHIVAR_PACIENTE = "archivar_paciente", "Archivar paciente"
+        ASCENDER_CUIDADOR = "ascender_cuidador", "Ascender cuidador"
 
     actor = models.ForeignKey(
         settings.AUTH_USER_MODEL,

@@ -1,0 +1,55 @@
+{% extends "pacientes/base.html" %}
+
+{% block title %}Cuidadores y permisos de {{ paciente.nombre }}{% endblock %}
+
+{% block content %}
+    {% include "pacientes/_volver_panel.html" %}
+    <h1>Cuidadores y permisos de {{ paciente.nombre }}</h1>
+    {% if relaciones %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Cuidador</th>
+                    <th>Rol</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for relacion in relaciones %}
+                    <tr>
+                        <td>{{ relacion.cuidador.username }}</td>
+                        <td>{{ relacion.get_rol_display }}</td>
+                        <td>
+                            {% if relacion.rol == "secundario" %}
+                                <div class="pill-group">
+                                    <form action="{% url 'pacientes:relacion-ascender' relacion.pk %}" method="post" style="display:inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="pill">Ascender a principal</button>
+                                    </form>
+                                    <form action="{% url 'pacientes:relacion-revocar' relacion.pk %}" method="post" style="display:inline">
+                                        {% csrf_token %}
+                                        <button type="submit" class="pill pill-danger">Revocar</button>
+                                    </form>
+                                </div>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p>Sin cuidadores activos.</p>
+    {% endif %}
+
+    <h2>Autonomía</h2>
+    <form method="post" action="{% url 'pacientes:autonomia' paciente.pk %}">
+        {% csrf_token %}
+        {{ autonomia_form.as_p }}
+        <button type="submit">Guardar</button>
+    </form>
+
+    <div class="pill-group">
+        <a class="btn" href="{% url 'pacientes:cuidador-create' paciente.pk %}">Invitar cuidador</a>
+        <a class="pill" href="{% url 'pacientes:auditoria' paciente.pk %}">Historial de cambios</a>
+    </div>
+{% endblock %}

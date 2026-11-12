@@ -1,0 +1,22 @@
+{% extends "pacientes/base.html" %}
+
+{% block title %}{% if paciente.activo %}Archivar{% else %}Reactivar{% endif %} a {{ paciente.nombre }}{% endblock %}
+
+{% block content %}
+    {% include "pacientes/_volver_panel.html" %}
+    {% if paciente.activo %}
+        <h1>¿Archivar a {{ paciente.nombre }}?</h1>
+        <p>Podrás reactivarlo cuando quieras; su historial se conserva intacto.</p>
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit" class="pill pill-danger">Archivar</button>
+        </form>
+    {% else %}
+        <h1>¿Reactivar a {{ paciente.nombre }}?</h1>
+        <p>Volverá a aparecer como paciente activo.</p>
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit" class="btn">Reactivar</button>
+        </form>
+    {% endif %}
+{% endblock %}

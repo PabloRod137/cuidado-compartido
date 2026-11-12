@@ -13,7 +13,7 @@ justo después del cambio, en el mismo método -- igual que hace
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.generic import FormView, ListView, TemplateView, View
 
@@ -200,7 +200,7 @@ class AutonomiaUpdateView(LoginRequiredMixin, PacienteEsPrincipalMixin, FormView
             detalle=f"{valor_anterior} -> {valor_nuevo}",
         )
         messages.success(self.request, "Autonomía actualizada.")
-        return redirect(reverse("pacientes:autonomia", args=[paciente.pk]))
+        return redirect(reverse("pacientes:cuidadores", args=[paciente.pk]))
 
 
 class AuditoriaListView(LoginRequiredMixin, PacienteEsPrincipalMixin, ListView):
@@ -227,16 +227,17 @@ class AuditoriaListView(LoginRequiredMixin, PacienteEsPrincipalMixin, ListView):
 
 class CuidadoresListView(LoginRequiredMixin, PacienteEsPrincipalMixin, ListView):
     """Lista los cuidadores activos de un paciente (principal y
-    secundarios). Solo el principal -- mismo acceso que `AuditoriaListView`.
+    secundarios), fusionada con la gestión de autonomía en una sola
+    pantalla "Cuidadores y permisos". Solo el principal.
 
-    La única acción que se ofrece desde aquí es revocar a un cuidador
-    SECUNDARIO (`CuidadorRevocarView`, más abajo): añadir un segundo
-    principal todavía no tiene interfaz -- es una carencia conocida y
-    deliberada, no un despiste (quedó anotada como tal en la revisión
-    final del proyecto, hallazgo 7).
+    Las acciones que se ofrecen desde aquí son: ascender un secundario a
+    principal (`CuidadorAscenderView`), revocar a un cuidador SECUNDARIO
+    (`CuidadorRevocarView`) y cambiar la autonomía del paciente (el
+    formulario de aquí apunta a `AutonomiaUpdateView`, que sigue siendo
+    la vista que procesa el `POST`).
     """
 
-    template_name = "pacientes/cuidadores_list.html"
+    template_name = "pacientes/cuidadores_permisos.html"
     context_object_name = "relaciones"
 
     def get_queryset(self):
@@ -249,6 +250,9 @@ class CuidadoresListView(LoginRequiredMixin, PacienteEsPrincipalMixin, ListView)
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["paciente"] = self.get_paciente()
+        context["autonomia_form"] = AutonomiaForm(
+            initial={"puede_autogestionarse": self.get_paciente().puede_autogestionarse}
+        )
         return context
 
 
@@ -307,3 +311,57 @@ class CuidadorRevocarView(LoginRequiredMixin, RelacionEsPrincipalMixin, View):
         )
         messages.success(request, f"Acceso de {relacion.cuidador.username} revocado.")
         return redirect(reverse("pacientes:cuidadores", args=[paciente.pk]))
+
+
+class CuidadorAscenderView(LoginRequiredMixin, RelacionEsPrincipalMixin, View):
+    """POST /pacientes/relaciones/<id>/ascender/ -- solo el principal.
+
+    Asciende un cuidador secundario a principal. No hay límite de
+    principales simultáneos por paciente (decisión de diseño original),
+    así que esto solo añade una forma de llegar a ese estado desde la
+    interfaz, antes solo alcanzable editando el admin de Django a mano.
+    """
+
+    def post(self, request, *args, **kwargs):
+        relacion = self.get_relacion()
+        relacion.rol = RelacionCuidado.Rol.PRINCIPAL
+        relacion.save(update_fields=["rol"])
+        registrar_auditoria(
+            actor=request.user,
+            paciente=relacion.paciente,
+            accion=LogAuditoria.Accion.ASCENDER_CUIDADOR,
+            detalle=f"Ascendido: {relacion.cuidador.username}",
+        )
+        messages.success(request, f"{relacion.cuidador.username} ahora es cuidador principal.")
+        return redirect(reverse("pacientes:cuidadores", args=[relacion.paciente.pk]))
+
+
+class PacienteArchivarToggleView(LoginRequiredMixin, PacienteEsPrincipalMixin, View):
+    """GET/POST /pacientes/<id>/archivar/ -- solo el principal.
+
+    Pantalla de confirmación antes de archivar o reactivar un paciente
+    (`Paciente.activo`): no es un botón de un solo clic, porque archivar
+    tiene consecuencias (el paciente deja de salir como activo, aunque su
+    historial se conserva intacto). El mismo botón sirve para reactivar,
+    según el estado actual.
+    """
+
+    template_name = "pacientes/paciente_archivar_confirm.html"
+
+    def get(self, request, *args, **kwargs):
+        paciente = self.get_paciente()
+        return render(request, self.template_name, {"paciente": paciente})
+
+    def post(self, request, *args, **kwargs):
+        paciente = self.get_paciente()
+        paciente.activo = not paciente.activo
+        paciente.save(update_fields=["activo"])
+        registrar_auditoria(
+            actor=request.user,
+            paciente=paciente,
+            accion=LogAuditoria.Accion.ARCHIVAR_PACIENTE,
+            detalle=f"activo -> {paciente.activo}",
+        )
+        mensaje = "reactivado" if paciente.activo else "archivado"
+        messages.success(request, f"Paciente {mensaje}.")
+        return redirect(reverse("pacientes:mis-pacientes"))

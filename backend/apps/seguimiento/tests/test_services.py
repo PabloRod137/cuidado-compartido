@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.pacientes.tests.factories import UserFactory
 from apps.seguimiento.models import RegistroToma
 from apps.seguimiento.services import (
+    adherencia_tendencia,
     adherencia_ultimo_mes,
     adherencia_ultimos_7_dias,
     registrar_toma,
@@ -151,6 +152,61 @@ def test_adherencia_counts_only_days_medicacion_was_actually_active():
             horario=horario, fecha=today - timedelta(days=i), registrado_por=UserFactory()
         )
     assert adherencia_ultimos_7_dias(paciente) == 100.0
+
+
+@pytest.mark.django_db
+def test_tendencia_mejor_cuando_sube_mas_de_5_puntos():
+    today = timezone.localdate()
+    horario = HorarioFactory(medicacion__fecha_inicio=today - timedelta(days=20))
+    paciente = horario.medicacion.paciente
+    # Semana pasada (dias 8-14): nada tomado. Esta semana: todo tomado.
+    for i in range(7):
+        RegistroToma.objects.create(
+            horario=horario, fecha=today - timedelta(days=i), registrado_por=UserFactory()
+        )
+    assert adherencia_tendencia(paciente) == "mejor"
+
+
+@pytest.mark.django_db
+def test_tendencia_peor_cuando_baja_mas_de_5_puntos():
+    today = timezone.localdate()
+    horario = HorarioFactory(medicacion__fecha_inicio=today - timedelta(days=20))
+    paciente = horario.medicacion.paciente
+    # Semana pasada (dias 8-14): todo tomado. Esta semana: nada tomado.
+    for i in range(7, 14):
+        RegistroToma.objects.create(
+            horario=horario, fecha=today - timedelta(days=i), registrado_por=UserFactory()
+        )
+    assert adherencia_tendencia(paciente) == "peor"
+
+
+@pytest.mark.django_db
+def test_tendencia_igual_dentro_del_margen_de_5_puntos():
+    today = timezone.localdate()
+    horario = HorarioFactory(medicacion__fecha_inicio=today - timedelta(days=20))
+    paciente = horario.medicacion.paciente
+    # Las dos semanas con el 100% de adherencia -- diferencia 0.
+    for i in range(14):
+        RegistroToma.objects.create(
+            horario=horario, fecha=today - timedelta(days=i), registrado_por=UserFactory()
+        )
+    assert adherencia_tendencia(paciente) == "igual"
+
+
+@pytest.mark.django_db
+def test_tendencia_igual_sin_horarios_en_el_periodo_anterior():
+    today = timezone.localdate()
+    # La medicacion empezo hace solo 3 dias: el periodo anterior
+    # (dias 8-14) no tiene ningun horario activo, asi que no hay nada
+    # con que comparar -- se trata como "igual", no como una mejora
+    # artificial.
+    horario = HorarioFactory(medicacion__fecha_inicio=today - timedelta(days=3))
+    paciente = horario.medicacion.paciente
+    for i in range(4):
+        RegistroToma.objects.create(
+            horario=horario, fecha=today - timedelta(days=i), registrado_por=UserFactory()
+        )
+    assert adherencia_tendencia(paciente) == "igual"
 
 
 @pytest.mark.django_db

@@ -140,6 +140,22 @@ def test_mis_pacientes_never_shows_an_unrelated_users_patient(client):
 
 
 @pytest.mark.django_db
+def test_mis_pacientes_enlaza_al_panel_por_nombre(client):
+    paciente = PacienteFactory(nombre="Abuela Rosa")
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:mis-pacientes"))
+
+    assert resp.status_code == 200
+    assert reverse("panel:panel-app", args=[paciente.id]).encode() in resp.content
+    assert "Seguimiento clínico".encode() in resp.content
+    assert b"Cuidadores y permisos" in resp.content
+    assert "Informe para el médico".encode() in resp.content
+    assert "Historial de cambios".encode() in resp.content
+
+
+@pytest.mark.django_db
 def test_revoked_secundario_no_longer_sees_patient_in_mis_pacientes(client):
     paciente = PacienteFactory(nombre="Paciente Revocado")
     secundario = _make_secundario(paciente, activo=False)
@@ -467,6 +483,17 @@ def test_auditoria_view_rejects_post(client):
     assert resp.status_code == 405
 
 
+@pytest.mark.django_db
+def test_historial_tiene_enlace_de_vuelta_al_panel(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:auditoria", args=[paciente.id]))
+
+    assert reverse("panel:panel-app", args=[paciente.id]).encode() in resp.content
+
+
 # -- GET /pacientes/<id>/cuidadores/ y POST /pacientes/relaciones/<id>/revocar/
 # (finding 7 de la revisión final: interfaz mínima para revocar el
 # acceso de un secundario)
@@ -502,6 +529,95 @@ def test_principal_sees_principal_and_secundario_in_cuidadores_list(client):
     assert resp.status_code == 200
     assert principal.username.encode() in resp.content
     assert secundario.username.encode() in resp.content
+
+
+@pytest.mark.django_db
+def test_cuidador_form_tiene_enlace_de_vuelta_al_panel(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:cuidador-create", args=[paciente.id]))
+
+    assert reverse("panel:panel-app", args=[paciente.id]).encode() in resp.content
+
+
+@pytest.mark.django_db
+def test_autonomia_tiene_enlace_de_vuelta_al_panel(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:autonomia", args=[paciente.id]))
+
+    assert reverse("panel:panel-app", args=[paciente.id]).encode() in resp.content
+
+
+@pytest.mark.django_db
+def test_cuidadores_y_permisos_usa_la_etiqueta_consistente_con_el_hub(client):
+    """Hallazgo de la revisión final: el pill de 'Cuidadores y permisos'
+    seguía diciendo 'Ver auditoría' en vez de 'Historial de cambios',
+    el mismo tipo de inconsistencia (misma URL, dos nombres distintos
+    en dos pantallas) que esta ronda se propuso arreglar."""
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:cuidadores", args=[paciente.id]))
+
+    assert b"Historial de cambios" in resp.content
+    assert b"Ver auditor" not in resp.content
+
+
+@pytest.mark.django_db
+def test_cuidador_form_usa_la_etiqueta_consistente_con_el_hub(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:cuidador-create", args=[paciente.id]))
+
+    assert b"Historial de cambios" in resp.content
+    assert b"Ver historial" not in resp.content
+
+
+@pytest.mark.django_db
+def test_cuidadores_incluye_formulario_de_autonomia(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:cuidadores", args=[paciente.id]))
+
+    assert resp.status_code == 200
+    assert "autonomia_form" in resp.context
+
+
+@pytest.mark.django_db
+def test_secundario_no_accede_a_cuidadores_y_permisos(client):
+    paciente = PacienteFactory()
+    _make_principal(paciente)
+    secundario = _make_secundario(paciente)
+    client.force_login(secundario)
+
+    resp = client.get(reverse("pacientes:cuidadores", args=[paciente.id]))
+
+    assert resp.status_code == 403
+
+
+@pytest.mark.django_db
+def test_guardar_autonomia_redirige_a_cuidadores(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.post(
+        reverse("pacientes:autonomia", args=[paciente.id]),
+        {"puede_autogestionarse": True},
+    )
+
+    assert resp.status_code == 302
+    assert resp.url == reverse("pacientes:cuidadores", args=[paciente.id])
 
 
 @pytest.mark.django_db
@@ -546,3 +662,113 @@ def test_secundario_cannot_revoke_via_template_action(client):
     assert resp.status_code == 403
     relacion_principal.refresh_from_db()
     assert relacion_principal.activo is True
+
+
+# -- POST /pacientes/relaciones/<id>/ascender/ -------------------------------
+
+
+@pytest.mark.django_db
+def test_principal_puede_ascender_a_secundario(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    secundario = _make_secundario(paciente)
+    relacion = RelacionCuidado.objects.get(paciente=paciente, cuidador=secundario)
+    client.force_login(principal)
+
+    resp = client.post(reverse("pacientes:relacion-ascender", args=[relacion.id]))
+
+    relacion.refresh_from_db()
+    assert resp.status_code == 302
+    assert relacion.rol == RelacionCuidado.Rol.PRINCIPAL
+    assert LogAuditoria.objects.filter(
+        paciente=paciente, accion=LogAuditoria.Accion.ASCENDER_CUIDADOR
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_secundario_no_puede_ascender_a_nadie(client):
+    paciente = PacienteFactory()
+    _make_principal(paciente)
+    secundario = _make_secundario(paciente)
+    otro_secundario = _make_secundario(paciente)
+    relacion = RelacionCuidado.objects.get(paciente=paciente, cuidador=otro_secundario)
+    client.force_login(secundario)
+
+    resp = client.post(reverse("pacientes:relacion-ascender", args=[relacion.id]))
+
+    assert resp.status_code == 403
+    relacion.refresh_from_db()
+    assert relacion.rol == RelacionCuidado.Rol.SECUNDARIO
+
+
+@pytest.mark.django_db
+def test_no_se_puede_ascender_una_relacion_de_otro_paciente(client):
+    paciente_propio = PacienteFactory()
+    principal = _make_principal(paciente_propio)
+    paciente_ajeno = PacienteFactory()
+    secundario_ajeno = _make_secundario(paciente_ajeno)
+    relacion_ajena = RelacionCuidado.objects.get(
+        paciente=paciente_ajeno, cuidador=secundario_ajeno
+    )
+    client.force_login(principal)
+
+    resp = client.post(reverse("pacientes:relacion-ascender", args=[relacion_ajena.id]))
+
+    assert resp.status_code == 403
+    relacion_ajena.refresh_from_db()
+    assert relacion_ajena.rol == RelacionCuidado.Rol.SECUNDARIO
+
+
+# -- GET/POST /pacientes/<id>/archivar/ --------------------------------------
+
+
+@pytest.mark.django_db
+def test_principal_puede_ver_confirmacion_de_archivar(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("pacientes:paciente-archivar", args=[paciente.id]))
+
+    assert resp.status_code == 200
+
+
+@pytest.mark.django_db
+def test_secundario_no_puede_archivar(client):
+    paciente = PacienteFactory()
+    _make_principal(paciente)
+    secundario = _make_secundario(paciente)
+    client.force_login(secundario)
+
+    resp = client.post(reverse("pacientes:paciente-archivar", args=[paciente.id]))
+
+    assert resp.status_code == 403
+
+
+@pytest.mark.django_db
+def test_post_archiva_y_registra_auditoria(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.post(reverse("pacientes:paciente-archivar", args=[paciente.id]))
+
+    paciente.refresh_from_db()
+    assert resp.status_code == 302
+    assert paciente.activo is False
+    assert LogAuditoria.objects.filter(
+        paciente=paciente, accion=LogAuditoria.Accion.ARCHIVAR_PACIENTE
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_post_reactiva_un_paciente_archivado(client):
+    paciente = PacienteFactory(activo=False)
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.post(reverse("pacientes:paciente-archivar", args=[paciente.id]))
+
+    paciente.refresh_from_db()
+    assert resp.status_code == 302
+    assert paciente.activo is True

@@ -325,6 +325,37 @@ def test_autonomous_patient_can_create_own_nota_via_form(client):
 
 
 @pytest.mark.django_db
+def test_crear_nota_respeta_next_hacia_el_panel(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+    panel_url = reverse("panel:panel-app", args=[paciente.id])
+
+    resp = client.post(
+        reverse("seguimiento:nota_crear", args=[paciente.id]),
+        {"texto": "Nota desde el panel", "next": panel_url},
+    )
+
+    assert resp.status_code == 302
+    assert resp.url == panel_url
+
+
+@pytest.mark.django_db
+def test_crear_nota_ignora_un_next_externo(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.post(
+        reverse("seguimiento:nota_crear", args=[paciente.id]),
+        {"texto": "Nota con next raro", "next": "https://evil.example/"},
+    )
+
+    assert resp.status_code == 302
+    assert resp.url == reverse("seguimiento:listas", args=[paciente.id])
+
+
+@pytest.mark.django_db
 def test_principal_can_create_nota_via_form(client):
     paciente = PacienteFactory()
     principal = _make_principal(paciente)
@@ -567,3 +598,54 @@ def test_listas_excludes_soft_deleted_notas(client):
 
     assert resp.status_code == 200
     assert b"Nota eliminada" not in resp.content
+
+
+@pytest.mark.django_db
+def test_listas_tiene_enlace_de_vuelta_al_panel(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    client.force_login(principal)
+
+    resp = client.get(reverse("seguimiento:listas", args=[paciente.id]))
+
+    assert reverse("panel:panel-app", args=[paciente.id]).encode() in resp.content
+
+
+@pytest.mark.django_db
+def test_listas_filtra_notas_por_fecha(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    dentro = NotaFactory(paciente=paciente, texto="Nota de dentro")
+    Nota.objects.filter(pk=dentro.pk).update(
+        creado_en=datetime.datetime(2026, 11, 3, tzinfo=datetime.timezone.utc)
+    )
+    fuera = NotaFactory(paciente=paciente, texto="Nota de fuera")
+    Nota.objects.filter(pk=fuera.pk).update(
+        creado_en=datetime.datetime(2026, 10, 1, tzinfo=datetime.timezone.utc)
+    )
+    client.force_login(principal)
+
+    resp = client.get(
+        reverse("seguimiento:listas", args=[paciente.id]),
+        {"desde": "2026-11-01", "hasta": "2026-11-05"},
+    )
+
+    assert resp.status_code == 200
+    assert b"Nota de dentro" in resp.content
+    assert b"Nota de fuera" not in resp.content
+
+
+@pytest.mark.django_db
+def test_listas_filtro_con_fecha_imposible_no_rompe_la_vista(client):
+    paciente = PacienteFactory()
+    principal = _make_principal(paciente)
+    NotaFactory(paciente=paciente, texto="Nota cualquiera")
+    client.force_login(principal)
+
+    resp = client.get(
+        reverse("seguimiento:listas", args=[paciente.id]),
+        {"desde": "2026-02-30"},
+    )
+
+    assert resp.status_code == 200
+    assert b"Nota cualquiera" in resp.content

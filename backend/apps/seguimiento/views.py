@@ -25,6 +25,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.db.models import ProtectedError
 from django.shortcuts import get_object_or_404, redirect
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.urls import reverse
 from django.views.generic import CreateView, TemplateView, UpdateView, View
 
@@ -37,6 +38,7 @@ from apps.pacientes.mixins import (
     RequierePacienteActivoMixin,
 )
 from apps.pacientes.permissions import es_cuidador, es_principal, puede_registrar
+from apps.seguimiento import services
 from apps.seguimiento.forms import CitaForm, HorarioFormSet, MedicacionForm, NotaForm
 from apps.seguimiento.models import Cita, Medicacion, Nota
 
@@ -84,7 +86,7 @@ class CitaObjetoMixin:
         return self.get_cita().paciente
 
 
-# -- Medicación/horarios (principal only) ------------------------------------
+# -- Medicación/horarios (solo el principal) ---------------------------------
 
 
 class MedicacionFormMixin:
@@ -185,7 +187,7 @@ class MedicacionDeleteView(
         return redirect(reverse("seguimiento:listas", args=[paciente.pk]))
 
 
-# -- Notas (create-only; NO edit view anywhere) ------------------------------
+# -- Notas (solo creación; NO existe ninguna vista de edición) ---------------
 
 
 class NotaCreateView(
@@ -209,6 +211,11 @@ class NotaCreateView(
         form.instance.autor = self.request.user
         self.object = form.save()
         messages.success(self.request, "Nota registrada.")
+        next_url = self.request.POST.get("next")
+        if next_url and url_has_allowed_host_and_scheme(
+            next_url, allowed_hosts={self.request.get_host()}
+        ):
+            return redirect(next_url)
         return redirect(reverse("seguimiento:listas", args=[self.get_paciente().pk]))
 
 
@@ -288,9 +295,12 @@ class SeguimientoListasView(
         context["medicaciones"] = Medicacion.objects.filter(
             paciente=paciente
         ).prefetch_related("horarios")
-        context["notas"] = Nota.objects.filter(
-            paciente=paciente, eliminada=False
-        ).order_by("-creado_en")
+        notas = Nota.objects.filter(paciente=paciente, eliminada=False).order_by(
+            "-creado_en"
+        )
+        context["notas"] = services.filtrar_notas_por_fecha(
+            notas, self.request.GET.get("desde"), self.request.GET.get("hasta")
+        )
         context["citas"] = Cita.objects.filter(paciente=paciente)
         context["puede_gestionar_medicacion"] = es_principal(
             self.request.user, paciente

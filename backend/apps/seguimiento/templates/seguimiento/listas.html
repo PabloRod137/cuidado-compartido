@@ -4,6 +4,7 @@
 {% block title %}Seguimiento de {{ paciente.nombre }}{% endblock %}
 
 {% block content %}
+    {% include "pacientes/_volver_panel.html" %}
     <h1>Seguimiento de {{ paciente.nombre }}</h1>
 
     <h2>Medicación</h2>
@@ -55,6 +56,11 @@
     {% if puede_registrar_nota %}
         <p><a class="btn" href="{% url 'seguimiento:nota_crear' paciente.pk %}">{% icon "plus" %} Nueva nota</a></p>
     {% endif %}
+    <form method="get" class="pill-group">
+        <label>Desde <input type="date" name="desde" value="{{ request.GET.desde }}"></label>
+        <label>Hasta <input type="date" name="hasta" value="{{ request.GET.hasta }}"></label>
+        <button type="submit" class="pill">Filtrar</button>
+    </form>
     {% if notas %}
         <ul>
             {% for nota in notas %}
